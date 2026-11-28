@@ -1,8 +1,7 @@
 # miniwoofer
-This is a BM25 based search engine for mhtml documents. It is accessible through an api hosted on a webserver on device
+Search engine with an identity crisis.
+miniwoofer is an on device search engine for local archived static web pages.
 
-# uWoofer
-microwoofer uses the same underlying code as miniwoofer, but replaces the web interface with a very basic tui, and opens the files directly on the host system instead of parsing them to html for a web browser. It is for an even more minimal footprint, and also is a secondary interface for testing ranking algorithms quickly. Further development may or may not happen, this was more of an experiment.
 
 # Search Configuration
 ...

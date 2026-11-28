@@ -1,0 +1,259 @@
+// needs some more cleanup and modificatoin but it's like sorta usable now
+
+let currentPageName = null; // probably used for keeping state
+
+
+// so this starts the wasm but I should google what this does/how it works
+async function initWasm() {
+  const go = new Go(); // this is an instance of the go runtime environment
+  const result = await WebAssembly.instantiateStreaming(
+    fetch("./main.wasm"),
+    go.importObject
+  );
+  go.run(result.instance); // I guess yeah this sure does just start the wasm program.
+}
+
+// EXTENTION FILE INGESTION START =========================================================================
+const EXT_ID = 'midpbkheanmionkkbefmdohaeiiblkdk' // anytime you change the ext you'll need to change this :pensive:
+// NOTE: consider loading ^this from a config file that can be changed through the UI.
+
+function ext(msg) {
+  return new Promise(resolve => {
+    if (!globalThis.chrome?.runtime?.sendMessage) return resolve(null);
+    try {
+      chrome.runtime.sendMessage(EXT_ID, msg, r => {
+        void chrome.runtime.lastError;           // ignore "extension not installed"
+        resolve(r ?? null);
+      });
+    } catch { resolve(null); }
+  });
+}
+
+async function drainFromExtension() {
+  // grab the queue of files
+  const res = await ext({ type: 'TAKE_PENDING' });
+
+  if (!res?.files?.length) {
+    // no files to ingest
+    return
+  }
+  const done = [];
+  for (const f of res.files) {
+    console.log("draining")
+    await goIngestFile(f.path, f.content);
+    done.push(f.path);
+  }
+  await ext({ type: 'ACK', paths: done });
+  if (new URLSearchParams(location.search).has('drain')) window.close();
+}
+
+drainFromExtension();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden){
+    drainFromExtension();
+  }
+});
+// EXTENTION FILE INGESTION END ===========================================================================
+
+// this does seem to be the "link rerouting" but it's just stripping the url
+// this will be replaced with logic for file <-> url routing n stuff
+function resolveTargetName(fromPageName, rawHref) { // I think this is going to become irrelevant but you could rewrite this to just strip the "corpus/" path off.
+  if (!rawHref || rawHref.startsWith("#")) return null;
+  if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(rawHref)) {
+    return null;
+  }
+
+  // Normalize relative paths against a dummy base so "./page2.html" -> "page2.html"
+  const baseDir = fromPageName.includes("/")
+    ? fromPageName.slice(0, fromPageName.lastIndexOf("/") + 1)
+    : "";
+  const resolved = new URL(rawHref, `https://local.invalid/${baseDir}`);
+  const candidate = resolved.pathname.replace(/^\/+/, "");
+
+  // Fallback: match by basename if user selected files individually without folder paths
+  const baseName = candidate.split("/").pop();
+  console.log("basename was:", baseName);
+  console.log("candidate was:", candidate);
+  return candidate;
+}
+
+// so if I understand this right what it does is when you click on an anchor tag
+// with a link in it, it intercepts the default behavior of opening that link to
+// instead load the content of a webpage into a buffer and then into the iframe
+// for rendering.
+function attachLinkInterceptor(doc, pageName) {
+  doc.addEventListener("click", (event) => {
+    const anchor = event.target.closest("a[href]");
+    if (!anchor) return;
+
+    const href = anchor.getAttribute("href");
+    const targetName = resolveTargetName(pageName, href);
+    // target name is non-null when you have a doc in corpus
+    // otherwiser it'll just open the link.
+    console.log("intercepting: ", targetName)
+    if (targetName) { 
+      // now, this needs to catch if openPage fails (because you don't have a
+      // local copy of the linked resource), and if it does it should fall back
+      // to default behavior.
+      event.preventDefault();
+      openPage(targetName);
+    }
+    anchor.target = "_top" // sets the link to behave as a link before click resolves.
+  });
+}
+
+
+
+// this one pulls the data and puts it in the view (which is the iframe sandbox)
+// it loads the file content from the map. This should instead trigger a file
+// read / parse all that, to load it from disk to avoid holding all corpus
+// data in memory.
+async function openPage(pageName) {
+  var response;
+  if (pageName.slice(-4) != ".mht") {
+    response = await window.goGetFileContent(pageName);
+  } else {
+    response = await window.goGetMhtAsHtml(pageName);
+  }
+  const html = String(response)
+  if (html === undefined) {
+    console.log(`File not found in loaded set: ${pageName}`);
+    return;
+  }
+
+  currentPageName = pageName;
+
+  // set viewer as root element of body
+  expandViewer()
+
+  viewer.onload = () => {
+    if (viewer.contentDocument) {
+      attachLinkInterceptor(viewer.contentDocument, pageName);
+    }
+  };
+  viewer.srcdoc = html;
+}
+
+async function expandViewer() {
+  // make it fullscreen
+  viewer.classList.add('full-screen')
+
+  document.body.replaceChildren(viewer);
+}
+
+async function removeViewer() {
+  viewer.classList.remove('full-screen')
+}
+
+// does this fill the iframe with data?
+// no, this makes the search results buttons.
+async function renderResults() {
+  resultsList.innerHTML = "";
+  if (typeof window.goListCorpus === "function") {
+    const files = await window.goListCorpus();
+    if (files.length == 0) {
+        const li = document.createElement("li");
+        const text = document.createElement("p");
+        text.textContent = "no results";
+        li.appendChild(text);
+        resultsList.appendChild(li);
+    } else {
+      for (const name of files) { // get a list of file names dynamically from the filesystem
+        const li = document.createElement("li");
+        const lab = document.createElement("label");
+        lab.textContent = name;
+        lab.classList.add("link-button")
+        lab.addEventListener("click", () => openPage(name));
+        li.appendChild(lab);
+        resultsList.appendChild(li);
+      }
+    }
+    
+  }
+}
+
+
+
+function printToTheConsole() {
+  window.goPrint()
+}
+
+
+// Code that sets up the page
+async function loadMainPage() {
+  console.log("setting main page")
+  // load content
+  const response = await fetch('/landingPage.txt');
+
+  if (!response.ok) {
+    throw new Error(`http error: ${response.status}`);
+  }
+
+  const textData = await response.text();
+  document.body.innerHTML = textData;
+  initEventListenersAndObjects()
+}
+
+function initEventListenersAndObjects() {
+  // grab elements
+  fileInput = document.getElementById("file-input");
+  searchBtn = document.getElementById("search-btn");
+  deleteCorpusBtn = document.getElementById("delete-all-btn");
+  resultsList = document.getElementById("results");
+
+  // rebind event listeners since the document elements got remade
+  fileInput.addEventListener("change", async (event) => {
+    for (const file of event.target.files) {
+      const text = await file.text();
+      if (typeof window.goIngestFile === "function") {
+        window.goIngestFile(file.name, text);
+      }
+    }
+
+    resultsList.innerHTML = "";
+  });
+
+  searchBtn.addEventListener("click", () => {
+    renderResults();
+  });
+
+  deleteCorpusBtn.addEventListener("click", () => {
+    window.goKillCorpus()
+  });
+
+  viewer = document.createElement("iframe");
+  viewer.id = "viewer"
+  viewer.sandbox = 'allow-same-origin allow-top-navigation';
+}
+var fileInput;
+var searchBtn;
+var deleteCorpusBtn;
+var resultsList;
+var viewer;
+loadMainPage();
+// for page refocus
+const root = document.documentElement;
+root.setAttribute('tabindex', '-1');
+
+
+// Event binds that aren't bound to dom elements below here
+// go back to normal on escape click (requires page root has focus, so doing something to trigger focus on the iframe breaks this)
+window.addEventListener("keydown", (event) => {
+  if (event.key == "Escape") {
+    loadMainPage();
+  }
+});
+
+// I'm sorry (fixes unfocus issue when opening a link held inside of an iframe)
+const refocusInterval = setInterval(() => {
+  if (document.activeElement.id  == "viewer") {
+    root.focus();
+  }
+}, 1000);
+
+
+// oo you have error handling!?!?! that's awesome!
+initWasm().catch((err) => {
+  console.error("Failed to load Wasm:", err);
+  console.log("Error initializing Wasm (see console)");
+});
