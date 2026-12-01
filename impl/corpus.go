@@ -1,10 +1,9 @@
 package impl
 
 /*
-
 Basic Corpus operations
-
 */
+
 import (
 	"crypto/sha1"
 	"fmt"
@@ -12,6 +11,10 @@ import (
 	"mime"
 	"os"
 	"path/filepath"
+
+	"github.com/hack-pad/hackpadfs"           // https://pkg.go.dev/github.com/hack-pad/hackpadfs
+	"github.com/hack-pad/hackpadfs/indexeddb" // https://pkg.go.dev/github.com/hack-pad/hackpadfs/indexeddb
+	"miniwoofer/fileio"
 )
 
 // Sha1 hash of File name and modification date of all files in "path"
@@ -62,7 +65,7 @@ func CheckChanged(path string, old_hash string) (bool, error) {
 }
 
 // This is just yoinked from cmd/main.go for reuse purposes, should be made much more configurable lol
-func ParseCorpus(b *Bm25, config Config) error {
+func ParseCorpus(b *Bm25, config Config, mwfs *fileio.MWFS) error {
 	fmt.Println("Creating new index... ")
 	*b = *NewBm25()
 	b.SetParams(Bm25Parameters{B: config.B, K1: config.K1})
@@ -70,7 +73,9 @@ func ParseCorpus(b *Bm25, config Config) error {
 
 	fmt.Println("Parsing corpus...")
 	documents := []Doc{}
-	if err := filepath.WalkDir(config.CorpusDir, func(path string, d fs.DirEntry, err error) error {
+
+	// TODO: here's ur filesystem change
+	if err := hackpadfs.WalkDir(mwfs.fs, config.CorpusDir, func(path string, d fs.DirEntry, err error) error {
 
 		// do nothing if we're looking at the dir instead of a file
 		if path == config.CorpusDir {

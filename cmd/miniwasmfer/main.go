@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"strings"
 	"syscall/js"
 
 	"github.com/breindamedge/minimhtml"
@@ -26,7 +27,23 @@ func IngestFileJS(mwfs *fileio.MWFS) js.Func {
 				if len(args) < 2 {
 					reject.Invoke(js.Global().Get("Error").New(fmt.Errorf("IngestFile recieved %d arguments, expected >= 2.\n", len(args))))
 				}
-				name := args[0].String()
+				labelParts := strings.Split(args[0].String(), ".")
+				var ext string
+				if len(labelParts) == 0 {
+					ext = "txt"
+				} else {
+					ext = labelParts[len(labelParts)-1]
+					switch ext {
+					case "txt":
+					case "mht":
+					case "pdf":
+					case "md":
+					default:
+						// unsupported file extension, dump as text
+						ext = "txt"
+					}
+				}
+				name := FileSystem.NewName() + "." + ext
 				content := args[1].String()
 				err := FileSystem.WriteFile(name, content)
 				if err != nil {

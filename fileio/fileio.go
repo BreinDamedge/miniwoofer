@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"uuid" // for file name generation
 
 	"syscall/js"
 
@@ -27,7 +28,6 @@ type MWFS struct {
 func (mwfs *MWFS) Init() error {
 	ctx := context.Background()
 
-	// 1. Initialize the IndexedDB file system with a database name
 	// Initialize it if it doesn't exist and load it if it already does.
 	fs, err := indexeddb.NewFS(ctx, FS_NAME, indexeddb.Options{}) // what are the options?
 	if err != nil {
@@ -41,11 +41,17 @@ func (mwfs *MWFS) Init() error {
 	return err
 }
 
+// returns a UUID4
+func (mwfs *MWFS) NewName() string {
+	return uuid.NewV4().String()
+}
+
 func (mwfs *MWFS) KILL_THE_WHOLE_FILESYSTEM_BE_REALLY_SURE_IF_YOU_CALL_THIS() error {
 	ctx := context.Background()
 	return mwfs.fs.Clear(ctx)
 }
 
+// Exists() function for document ids
 func (mwfs *MWFS) InCorpus(filename string) bool {
 	filePath := CORPUS_PATH + "/" + filename
 	_, err := mwfs.fs.Stat(filePath)

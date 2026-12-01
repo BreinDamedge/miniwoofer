@@ -14,7 +14,7 @@ async function initWasm() {
 }
 
 // EXTENTION FILE INGESTION START =========================================================================
-const EXT_ID = 'midpbkheanmionkkbefmdohaeiiblkdk' // anytime you change the ext you'll need to change this :pensive:
+const EXT_ID = 'cbpolnecfahjonimmlbpmoejehebkkmf' // anytime you change the ext you'll need to change this :pensive:
 // NOTE: consider loading ^this from a config file that can be changed through the UI.
 
 function ext(msg) {
@@ -242,6 +242,10 @@ window.addEventListener("keydown", (event) => {
   if (event.key == "Escape") {
     loadMainPage();
   }
+  if (event.key == "Enter") {
+    renderResults();
+  }
+
 });
 
 // I'm sorry (fixes unfocus issue when opening a link held inside of an iframe)

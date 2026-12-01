@@ -10,8 +10,12 @@
 </div>
 
 <h3>Super Legit and Real Search Button</h3>
-<button id="search-btn" class="visually-hidden" type="button">Search</button>
-<label for="search-btn" class="custom-file-btn">Search</label>
+<div>
+  <button id="search-btn" class="visually-hidden" type="button">Search</button>
+  <label for="search-btn" class="custom-file-btn">Search</label>
+
+  <input type="text" id="search-box" placeholder="">
+<div>
 
 <div class="layout">
   <aside>
