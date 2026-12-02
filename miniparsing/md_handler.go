@@ -1,9 +1,7 @@
-package impl
+package miniparsing
 
 import (
 	"io"
-	"io/fs"
-	"net/http"
 
 	"bytes"
 
@@ -43,10 +41,4 @@ func (_ MarkdownHandler) Tokenize(x io.Reader) ([]string, error) {
 
 func (_ MarkdownHandler) ExtractTitle(x io.Reader) (string, error) {
 	return "MARKDOWN FILE", nil
-}
-
-func (_ MarkdownHandler) ServeFile(fs fs.FS, w http.ResponseWriter, filepath string, extension string, cfg Config) {
-	WriteCSS(w, filepath)
-	ServeFile(fs, w, filepath, "md")
-	WriteWidget(w, filepath)
 }

@@ -1,4 +1,4 @@
-package impl
+package miniparsing
 
 import (
 	"embed"

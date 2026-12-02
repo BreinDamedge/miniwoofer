@@ -1,16 +1,15 @@
-package impl
+package miniparsing
 
 import (
 	"io"
-	"io/fs"
 	"mime"
-	"net/http"
 )
 
 type FileHandler interface {
 	Tokenize(x io.Reader) ([]string, error)
 	ExtractTitle(x io.Reader) (string, error)
-	ServeFile(fs fs.FS, w http.ResponseWriter, filepath string, extension string, config Config)
+	// ExtractLocation(x io.Reader) (string, error)
+	// ServeFile(fs fs.FS, w http.ResponseWriter, filepath string, extension string, config impl.Config)
 }
 
 var FileHandlers = map[string]FileHandler{

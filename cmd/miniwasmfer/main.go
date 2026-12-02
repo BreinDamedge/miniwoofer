@@ -3,17 +3,46 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"log"
+	"mime"
+	"regexp" // for query stemming
 	"strings"
 	"syscall/js"
 
 	"github.com/breindamedge/minimhtml"
 
 	"miniwoofer/fileio"
+
+	"miniwoofer/impl"
+	"miniwoofer/miniparsing"
 )
 
 var FileSystem = fileio.MWFS{}
+var FileId2Title = map[string]string{}
+var Location2FileIds = map[string][]string{}
+var InvertedIndex *impl.Bm25
+
+func extFromFileName(filename string) string {
+	labelParts := strings.Split(filename, ".")
+	var ext string
+	if len(labelParts) == 0 {
+		ext = "txt"
+	} else {
+		ext = labelParts[len(labelParts)-1]
+		switch ext {
+		case "txt":
+		case "mht":
+		case "pdf":
+		case "md":
+		default:
+			// unsupported file extension, dump as text
+			ext = "txt"
+		}
+	}
+	return "." + ext
+}
 
 func IngestFileJS(mwfs *fileio.MWFS) js.Func {
 	return js.FuncOf(func(this js.Value, args []js.Value) any {
@@ -27,29 +56,16 @@ func IngestFileJS(mwfs *fileio.MWFS) js.Func {
 				if len(args) < 2 {
 					reject.Invoke(js.Global().Get("Error").New(fmt.Errorf("IngestFile recieved %d arguments, expected >= 2.\n", len(args))))
 				}
-				labelParts := strings.Split(args[0].String(), ".")
-				var ext string
-				if len(labelParts) == 0 {
-					ext = "txt"
-				} else {
-					ext = labelParts[len(labelParts)-1]
-					switch ext {
-					case "txt":
-					case "mht":
-					case "pdf":
-					case "md":
-					default:
-						// unsupported file extension, dump as text
-						ext = "txt"
-					}
-				}
-				name := FileSystem.NewName() + "." + ext
+				ext := extFromFileName(args[0].String())
+				name := FileSystem.NewName() + ext
 				content := args[1].String()
 				err := FileSystem.WriteFile(name, content)
 				if err != nil {
 					reject.Invoke(js.Global().Get("Error").New(err.Error()))
 					return
 				}
+				// start goroutine here that parses the new file.
+				go ParseNewFile(name)
 				resolve.Invoke()
 			}()
 
@@ -60,6 +76,56 @@ func IngestFileJS(mwfs *fileio.MWFS) js.Func {
 		// a js.Func type still)
 		return js.Global().Get("Promise").New(handler)
 	})
+}
+
+func ParseNewFile(filename string) error {
+	fmt.Println("Parsing:", filename)
+	// figure out the type of file from extension
+	ext := extFromFileName(filename) // NOTE: you can use this to index into a map of file handlers like before but rn we're assuming mhtml
+	mime_type := mime.TypeByExtension(ext)
+	handler, ok := miniparsing.FileHandlers[mime_type]
+	if !ok {
+		fmt.Printf("not ok while parsing '%s'\n", filename)
+		fmt.Printf("mime type was: '%s'\n", mime_type)
+		fmt.Printf("ext was: '%s'\n", ext)
+		return nil
+	}
+
+	// load the file from disk (using hackpad functions)
+	data := FileSystem.ReadFile(filename)
+
+	// extract title and add it to FileId -> Title map (this should go back to being metadb but I'll do that in a bit)
+	title, err := handler.ExtractTitle(bytes.NewReader(data))
+	if err != nil {
+		fmt.Println("ExtractTile() failed while parsing:", filename)
+		log.Fatal(err)
+	}
+	FileId2Title[filename] = title
+
+	// get it's keywords & update the forward & inverted index
+	tokens, err := handler.Tokenize(bytes.NewReader(data))
+	if err := InvertedIndex.Append(filename, tokens); err != nil {
+		fmt.Println("InvertedIndex append failed while parsing:", filename)
+		log.Fatal(err)
+	}
+
+	// get it's location & update the Location -> FileId map
+	// ...
+
+	return nil
+}
+
+func Search(query string) ([]string, error) {
+	re := regexp.MustCompile(`((?:".*?" *)|(?:(?:\S+? +)))`)
+	search_terms := []string{}
+	for _, match := range re.FindAllStringSubmatch(query+" ", -1) {
+		if len(match) > 1 {
+			search_terms = append(search_terms, strings.Trim(strings.ToLower(match[1]), ` "`))
+		}
+	}
+
+	results, err := InvertedIndex.Search(search_terms)
+
 }
 
 func ListCorpus(this js.Value, args []js.Value) any {
@@ -181,8 +247,11 @@ func Hello(this js.Value, args []js.Value) any {
 func main() {
 	c := make(chan struct{})
 
-	// so goRegisterFile is now registered on the window object in js.
-	// js.Global().Set("goIngestFile", js.FuncOf(IngestFile))
+	// add mime extentions that may not exist by default
+	mime.AddExtensionType(".mht", "multipart/related")
+	mime.AddExtensionType(".mhtml", "multipart/related")
+
+	// all the stuff you wanna call from js
 	js.Global().Set("goIngestFile", IngestFileJS(&FileSystem))
 	js.Global().Set("goGetFileContent", GetFileContentJS(&FileSystem))
 	js.Global().Set("goPrint", js.FuncOf(Hello))
@@ -193,5 +262,8 @@ func main() {
 	// initialize the filesystem
 	FileSystem.Init()
 
-	<-c // return from the channel I think
+	// initialize he inverted index
+	InvertedIndex = impl.NewBm25() // WARN: doesn't load from save atm
+
+	<-c
 }
