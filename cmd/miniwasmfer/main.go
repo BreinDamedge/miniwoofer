@@ -14,7 +14,6 @@ import (
 	"github.com/breindamedge/minimhtml"
 
 	"miniwoofer/fileio"
-
 	"miniwoofer/impl"
 	"miniwoofer/miniparsing"
 )
@@ -92,7 +91,12 @@ func ParseNewFile(filename string) error {
 	}
 
 	// load the file from disk (using hackpad functions)
-	data := FileSystem.ReadFile(filename)
+	data, err := FileSystem.ReadDocument(filename)
+	if err != nil {
+		fmt.Println(err)
+		log.Fatal(err)
+		return err
+	}
 
 	// extract title and add it to FileId -> Title map (this should go back to being metadb but I'll do that in a bit)
 	title, err := handler.ExtractTitle(bytes.NewReader(data))
@@ -115,7 +119,8 @@ func ParseNewFile(filename string) error {
 	return nil
 }
 
-func Search(query string) ([]string, error) {
+func search(query string) ([]string, error) {
+	// stem query
 	re := regexp.MustCompile(`((?:".*?" *)|(?:(?:\S+? +)))`)
 	search_terms := []string{}
 	for _, match := range re.FindAllStringSubmatch(query+" ", -1) {
@@ -124,8 +129,53 @@ func Search(query string) ([]string, error) {
 		}
 	}
 
+	// do search
 	results, err := InvertedIndex.Search(search_terms)
+	if err != nil {
+		fmt.Println("error during search:", err)
+		return []string{}, err
+	}
 
+	// return list of ids
+	out := []string{}
+	for _, res := range results {
+		out = append(out, res.Id)
+	}
+
+	return out, nil
+}
+
+func SearchJS() js.Func {
+	// so you have to wrap it in it's own javascript function and make that
+	// function return a promise bc this thing is async
+	return js.FuncOf(func(this js.Value, args []js.Value) any {
+		// what is a handler?
+		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
+			resolve := pArgs[0]
+			reject := pArgs[1]
+
+			// so we start the evil blocking function in a goroutine
+			go func() {
+				query := args[0].String()
+				results, err := search(query)
+				if err != nil {
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				} else {
+					// convert to js values
+					arr := js.Global().Get("Array").New(len(results))
+					for i, r := range results {
+						arr.SetIndex(i, r)
+					}
+					resolve.Invoke(arr)
+				}
+
+			}()
+
+			return nil
+		})
+
+		return js.Global().Get("Promise").New(handler)
+	})
 }
 
 func ListCorpus(this js.Value, args []js.Value) any {
@@ -179,12 +229,15 @@ func GetFileContentJS(mwfs *fileio.MWFS) js.Func {
 	return js.FuncOf(func(this js.Value, args []js.Value) any {
 		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
 			resolve := pArgs[0]
-			// reject := pArgs[1] // do i need this reject when the other function doesn't have an error path?
+			reject := pArgs[1]
 
 			go func() { //returns a string
 				filename := args[0].String()
-				content := string(FileSystem.ReadFile(filename))
-				// return js.ValueOf(content)
+				data, err := FileSystem.ReadFile(filename)
+				if err != nil {
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				}
+				content := string(data)
 
 				resolve.Invoke(js.ValueOf(content))
 			}()
@@ -221,13 +274,20 @@ func Mht2HtmlJS(mwfs *fileio.MWFS) js.Func {
 	return js.FuncOf(func(this js.Value, args []js.Value) any {
 		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
 			resolve := pArgs[0]
+			reject := pArgs[1]
 
 			go func() { //returns a string
 				filename := args[0].String()
-				content, err := minimhtml.BuffMht2Html(FileSystem.ReadFile(filename))
+				data, err := FileSystem.ReadDocument(filename)
 				if err != nil {
-					log.Fatal(err)
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
 				}
+
+				content, err := minimhtml.BuffMht2Html(data)
+				if err != nil {
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				}
+
 				resolve.Invoke(js.ValueOf(content))
 			}()
 
@@ -258,6 +318,7 @@ func main() {
 	js.Global().Set("goListCorpus", ListCorpusJS(&FileSystem))
 	js.Global().Set("goKillCorpus", KillCorpusJS(&FileSystem))
 	js.Global().Set("goGetMhtAsHtml", Mht2HtmlJS(&FileSystem))
+	js.Global().Set("goSearch", SearchJS())
 
 	// initialize the filesystem
 	FileSystem.Init()

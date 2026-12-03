@@ -88,20 +88,24 @@ func (mwfs *MWFS) WriteFile(filename string, data string) error { // ONLY WRITES
 	return nil
 }
 
-func (mwfs *MWFS) ReadFile(filepath string) []byte {
-	// filePath := CORPUS_PATH + "/" + filename
+func (mwfs *MWFS) ReadFile(filepath string) ([]byte, error) {
 	readFile, err := mwfs.fs.Open(filepath)
 	if err != nil {
-		log.Fatal("failed to open file:", err)
+		return []byte{}, err
 	}
 	defer readFile.Close()
 
 	data, err := io.ReadAll(readFile)
 	if err != nil {
-		log.Fatal("failed to read file:", err)
+		return []byte{}, err
 	}
 
-	return data
+	return data, nil
+}
+
+func (mwfs *MWFS) ReadDocument(filename string) ([]byte, error) {
+	filePath := CORPUS_PATH + "/" + filename
+	return mwfs.ReadFile(filePath)
 }
 
 func (mwfs *MWFS) PrintCorpus() {

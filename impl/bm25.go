@@ -49,6 +49,23 @@ func NewBm25() *Bm25 {
 	return b
 }
 
+func ForwardBackslashes(windows_path_ string) string {
+	// replace all the backslashes in windows_path_ with forward slashes
+	// going to treat it as a utf-8 string for now
+	// convert to a rune slice then replace chars
+	runes := []rune(windows_path_)
+	num_chars := len(runes)
+	backslash := rune('\\')
+	forwardslash := rune('/')
+	for i := range num_chars {
+		if runes[i] == backslash {
+			runes[i] = forwardslash
+		}
+	}
+
+	return string(runes)
+}
+
 // TODO: change tokens to ints, and have a map of int -> str for token id -> string representation
 func (b *Bm25) Append(id string, tokens []string) error {
 	norm_id := ForwardBackslashes(id)
@@ -146,11 +163,6 @@ func (b *Bm25) SetK1(newK1 float64) {
 
 func (b *Bm25) Params() (float64, float64) {
 	return b.B, b.K1
-}
-
-func (b *Bm25) SetParams(cfg Bm25Parameters) {
-	b.B = cfg.B
-	b.K1 = cfg.K1
 }
 
 // Saves the bm25 to a json file, pretty simple

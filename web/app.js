@@ -103,7 +103,6 @@ function attachLinkInterceptor(doc, pageName) {
 }
 
 
-
 // this one pulls the data and puts it in the view (which is the iframe sandbox)
 // it loads the file content from the map. This should instead trigger a file
 // read / parse all that, to load it from disk to avoid holding all corpus
@@ -147,6 +146,36 @@ async function removeViewer() {
 
 // does this fill the iframe with data?
 // no, this makes the search results buttons.
+
+async function search() {
+  // get query from search box
+  const query = document.getElementById("search-box").value;
+
+  // pass it to search function
+  const results = await goSearch(query)
+
+  // render results from search function
+  resultsList.innerHTML = "";
+  if (results.length == 0) {
+      const li = document.createElement("li");
+      const text = document.createElement("p");
+      text.textContent = "no results";
+      li.appendChild(text);
+      resultsList.appendChild(li);
+  } else {
+    for (const name of results) { // get a list of file names dynamically from the filesystem
+      const li = document.createElement("li");
+      const lab = document.createElement("label");
+      lab.textContent = name;
+      lab.classList.add("link-button")
+      lab.addEventListener("click", () => openPage(name));
+      li.appendChild(lab);
+      resultsList.appendChild(li);
+    }
+  }
+}
+
+// search:
 async function renderResults() {
   resultsList.innerHTML = "";
   if (typeof window.goListCorpus === "function") {
@@ -243,7 +272,7 @@ window.addEventListener("keydown", (event) => {
     loadMainPage();
   }
   if (event.key == "Enter") {
-    renderResults();
+    search();
   }
 
 });
