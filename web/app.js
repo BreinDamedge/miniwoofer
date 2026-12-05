@@ -214,7 +214,7 @@ function printToTheConsole() {
 async function loadMainPage() {
   console.log("setting main page")
   // load content
-  const response = await fetch('/landingPage.txt');
+  const response = await fetch('/landingPage.html');
 
   if (!response.ok) {
     throw new Error(`http error: ${response.status}`);
@@ -231,7 +231,7 @@ function initEventListenersAndObjects() {
   searchBtn = document.getElementById("search-btn");
   deleteCorpusBtn = document.getElementById("delete-all-btn");
   resultsList = document.getElementById("results");
-
+  helpBtn = document.getElementById("help-btn");
   // rebind event listeners since the document elements got remade
   fileInput.addEventListener("change", async (event) => {
     for (const file of event.target.files) {
@@ -251,6 +251,10 @@ function initEventListenersAndObjects() {
 
   deleteCorpusBtn.addEventListener("click", () => {
     window.goKillCorpus();
+  });
+
+  helpBtn.addEventListener("click", () => {
+    // displayHelpMsg()   // function should load tutorial info in the page iframe renderer
   });
 
   viewer = document.createElement("iframe");

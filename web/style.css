@@ -74,15 +74,6 @@ body {
   border-color: buttonborder;
   border-image: none;
   border-radius: 3px;
-
-  /*example css*/
-  /* display: inline-block; */
-  /* padding: 8px 16px; */
-  /* background-color: #2563eb; */
-  /* color: #ffffff; */
-  /* border-radius: 6px; */
-  /* cursor: pointer; */
-  /* font-family: sans-serif; */
 }
 
 .link-button {
