@@ -306,12 +306,5 @@ window.addEventListener('visibilitychange', async (event) => {
     filesAddedSinceLastSave = false
 
   }
-  if ("success" == await window.goSaveInvIndex() ) {
-      console.log("inverted index saved")
-    } else {
-      console.log("error saving inverted index")
-    }
-
-
 });
 
