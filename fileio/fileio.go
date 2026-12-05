@@ -41,7 +41,7 @@ func (mwfs *MWFS) Init() error {
 	}
 
 	mwfs.fs = fs
-	mwfs.KILL_THE_WHOLE_FILESYSTEM_BE_REALLY_SURE_IF_YOU_CALL_THIS()
+	// mwfs.KILL_THE_WHOLE_FILESYSTEM_BE_REALLY_SURE_IF_YOU_CALL_THIS() // use for initial startup testing
 
 	// if directory structure does not exist create it
 	mwfs.fs.Mkdir(CORPUS_PATH, CORPUS_PERMS)

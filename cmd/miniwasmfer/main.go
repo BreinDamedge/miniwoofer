@@ -270,24 +270,18 @@ func KillCorpusJS(mwfs *fileio.MWFS) js.Func {
 	})
 }
 
-func SaveInvertedIndexJS(mwfs *fileio.MWFS, invIndx *impl.Bm25) js.Func {
+func SaveInvertedIndexJS(mwfs *fileio.MWFS, invIndx **impl.Bm25) js.Func { // NOTE: uses double pointer bc sometimes the value moves ig.
 	return js.FuncOf(func(this js.Value, args []js.Value) any {
 		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
 			resolve := pArgs[0]
 			reject := pArgs[1]
 
 			go func() {
-				fmt.Println("start")
-				invIndxData, err := invIndx.DumpJsonData()
-				fmt.Println("json formed")
-				fmt.Println("error?:", err)
+				invIndxData, err := (*invIndx).DumpJsonData()
 				if err != nil {
-					fmt.Println("yes error:", err)
 					reject.Invoke(js.Global().Get("Error").New(err.Error()))
 				}
-				fmt.Println("actually writing now...")
 				if err := mwfs.WriteIndexData(string(invIndxData)); err != nil {
-					fmt.Println("writing error:", err)
 					reject.Invoke(js.Global().Get("Error").New(err.Error()))
 				}
 				resolve.Invoke("success")
@@ -351,6 +345,7 @@ func main() {
 	js.Global().Set("goKillCorpus", KillCorpusJS(&FileSystem))
 	js.Global().Set("goGetMhtAsHtml", Mht2HtmlJS(&FileSystem))
 	js.Global().Set("goSearch", SearchJS())
+	js.Global().Set("goSaveInvIndex", SaveInvertedIndexJS(&FileSystem, &InvertedIndex))
 
 	// initialize the filesystem
 	FileSystem.Init()
@@ -364,8 +359,6 @@ func main() {
 	if err := InvertedIndex.LoadFromJsonData([]byte(invIndxData)); err != nil {
 		log.Fatal(err)
 	}
-
-	js.Global().Set("goSaveInvIndex", SaveInvertedIndexJS(&FileSystem, InvertedIndex)) // register inverted index to go save index before you fill it with data. // WARN: not sure if there's a case where the pointer will move
 
 	<-c
 }
