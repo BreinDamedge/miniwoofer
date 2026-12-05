@@ -1,7 +1,7 @@
 // needs some more cleanup and modificatoin but it's like sorta usable now
 
 let currentPageName = null; // probably used for keeping state
-
+var filesAddedSinceLastSave = false;
 
 
 // so this starts the wasm but I should google what this does/how it works
@@ -43,6 +43,7 @@ async function drainFromExtension() {
     console.log("draining")
     await goIngestFile(f.path, f.content);
     done.push(f.path);
+    filesAddedSinceLastSave = true;
   }
   await ext({ type: 'ACK', paths: done });
   if (new URLSearchParams(location.search).has('drain')) window.close();
@@ -294,12 +295,17 @@ initWasm().catch((err) => {
 });
 
 window.addEventListener('visibilitychange', async (event) => {
-  // change this to also if on a "changed" flag bc that's a lot of needless file writing
-  if ("success" == await window.goSaveInvIndex() ) {
-    console.log("inverted index saved")
-  } else {
-    console.log("error saving inverted index")
+  // only save if you've added files
+  if (filesAddedSinceLastSave) {
+    if ("success" == await window.goSaveInvIndex() ) {
+      console.log("inverted index saved")
+    } else {
+      console.log("error saving inverted index")
+    }
+
+    filesAddedSinceLastSave = false
+
   }
-  event.preventDefault()
+
 });
 

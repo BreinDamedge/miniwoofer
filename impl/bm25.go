@@ -201,6 +201,9 @@ func (b *Bm25) Load(path string) error {
 // dumps json formatted data
 func (b *Bm25) DumpJsonData() ([]byte, error) {
 	fmt.Println("starting dump")
+	if b == nil {
+		fmt.Println("b is a nil pointer")
+	}
 	jsonData, err := json.Marshal(*b)
 	fmt.Println("did dump")
 	if err != nil {
@@ -213,5 +216,8 @@ func (b *Bm25) DumpJsonData() ([]byte, error) {
 
 // loads json data into index
 func (b *Bm25) LoadFromJsonData(jsonData []byte) error {
-	return json.Unmarshal(jsonData, b)
+	fmt.Println("trying to load...")
+	err := json.Unmarshal(jsonData, b)
+	fmt.Println("loaded.")
+	return err
 }

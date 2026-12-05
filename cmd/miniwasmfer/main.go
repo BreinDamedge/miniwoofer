@@ -351,7 +351,6 @@ func main() {
 	js.Global().Set("goKillCorpus", KillCorpusJS(&FileSystem))
 	js.Global().Set("goGetMhtAsHtml", Mht2HtmlJS(&FileSystem))
 	js.Global().Set("goSearch", SearchJS())
-	js.Global().Set("goSaveInvIndex", SaveInvertedIndexJS(&FileSystem, InvertedIndex))
 
 	// initialize the filesystem
 	FileSystem.Init()
@@ -365,7 +364,8 @@ func main() {
 	if err := InvertedIndex.LoadFromJsonData([]byte(invIndxData)); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println("Loaded.")
+
+	js.Global().Set("goSaveInvIndex", SaveInvertedIndexJS(&FileSystem, InvertedIndex)) // register inverted index to go save index before you fill it with data. // WARN: not sure if there's a case where the pointer will move
 
 	<-c
 }

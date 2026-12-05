@@ -6,3 +6,4 @@ result
 .env
 # ignore build files
 *.exe
+web/*.wasm
