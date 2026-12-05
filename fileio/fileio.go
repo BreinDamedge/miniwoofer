@@ -13,13 +13,19 @@ import (
 
 	"github.com/hack-pad/hackpadfs"           // https://pkg.go.dev/github.com/hack-pad/hackpadfs
 	"github.com/hack-pad/hackpadfs/indexeddb" // https://pkg.go.dev/github.com/hack-pad/hackpadfs/indexeddb
+
+	"miniwoofer/impl"
 )
 
 const FS_NAME = "miniwoofer-fs"
 const CORPUS_PATH = "corpus"
 
-// 0755
+// or 0755
 const CORPUS_PERMS = 0644
+
+const METADATA_PATH = ".metadata"
+const METADATA_PERMS = 0644
+const INDEX_FILENAME = "bm25.json"
 
 type MWFS struct {
 	fs *indexeddb.FS
@@ -34,10 +40,23 @@ func (mwfs *MWFS) Init() error {
 		log.Fatal("failed to init indexeddb fs:", err)
 	}
 
-	// if directory structure does not exist create it
-	fs.Mkdir(CORPUS_PATH, CORPUS_PERMS)
-
 	mwfs.fs = fs
+	mwfs.KILL_THE_WHOLE_FILESYSTEM_BE_REALLY_SURE_IF_YOU_CALL_THIS()
+
+	// if directory structure does not exist create it
+	mwfs.fs.Mkdir(CORPUS_PATH, CORPUS_PERMS)
+	mwfs.fs.Mkdir(METADATA_PATH, METADATA_PERMS)
+
+	// if metadata doesn't exist create dummies
+	if !mwfs.Exists(METADATA_PATH + "/" + INDEX_FILENAME) {
+		dummy := impl.NewBm25()
+		data, err := dummy.DumpJsonData()
+		if err != nil {
+			log.Fatal("failed to dump dummy bm25 invIndex:", err)
+		}
+		mwfs.WriteIndexData(string(data)) // empty json
+	}
+
 	return err
 }
 
@@ -51,14 +70,18 @@ func (mwfs *MWFS) KILL_THE_WHOLE_FILESYSTEM_BE_REALLY_SURE_IF_YOU_CALL_THIS() er
 	return mwfs.fs.Clear(ctx)
 }
 
-// Exists() function for document ids
-func (mwfs *MWFS) InCorpus(filename string) bool {
-	filePath := CORPUS_PATH + "/" + filename
-	_, err := mwfs.fs.Stat(filePath)
+func (mwfs *MWFS) Exists(filepath string) bool {
+	_, err := mwfs.fs.Stat(filepath)
 	if err != nil {
 		return false
 	}
 	return true
+}
+
+// Exists() function for document ids
+func (mwfs *MWFS) InCorpus(filename string) bool {
+	filepath := CORPUS_PATH + "/" + filename
+	return mwfs.Exists(filepath)
 }
 
 func ImportFileFromJS(this js.Value, args []js.Value) (string, string, error) {
@@ -70,12 +93,8 @@ func ImportFileFromJS(this js.Value, args []js.Value) (string, string, error) {
 	return name, content, nil // this is name from disk. might remap that to new uuid in future or that can be handled by something else
 }
 
-func (mwfs *MWFS) WriteFile(filename string, data string) error { // ONLY WRITES TO CORPUS DIR RN
-	// wrapper around write file
-	// filename needs to be only the endmost section of the filepath (so like the name)
-	// and then the path is generated from that.
-	filePath := CORPUS_PATH + "/" + filename
-	file, err := hackpadfs.Create(mwfs.fs, filePath)
+func (mwfs *MWFS) WriteFile(filepath string, data string) error { // ONLY WRITES TO CORPUS DIR RN
+	file, err := hackpadfs.Create(mwfs.fs, filepath)
 	if err != nil {
 		log.Fatal("failed to create file:", err)
 		return err
@@ -86,6 +105,27 @@ func (mwfs *MWFS) WriteFile(filename string, data string) error { // ONLY WRITES
 	}
 	file.Close()
 	return nil
+}
+
+func (mwfs *MWFS) WriteDocument(filename string, data string) error { // ONLY WRITES TO CORPUS DIR RN
+	filepath := CORPUS_PATH + "/" + filename
+	mwfs.WriteFile(filepath, data)
+	return nil
+}
+
+func (mwfs *MWFS) WriteIndexData(data string) error { // ONLY WRITES TO CORPUS DIR RN
+	filepath := METADATA_PATH + "/" + "bm25.json"
+	mwfs.WriteFile(filepath, data)
+	return nil
+}
+
+func (mwfs *MWFS) ReadIndexData() ([]byte, error) { // ONLY WRITES TO CORPUS DIR RN
+	filepath := METADATA_PATH + "/" + INDEX_FILENAME
+	data, err := mwfs.ReadFile(filepath)
+	if err != nil {
+		return []byte{}, err
+	}
+	return data, nil
 }
 
 func (mwfs *MWFS) ReadFile(filepath string) ([]byte, error) {
@@ -125,7 +165,7 @@ func (mwfs *MWFS) ListCorpus() ([]string, error) {
 			return err
 		}
 		if !d.IsDir() {
-			files = append(files, path)
+			files = append(files, path[len(CORPUS_PATH)+1:]) // plus one for path separator
 		}
 		return nil
 	})

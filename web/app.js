@@ -3,6 +3,7 @@
 let currentPageName = null; // probably used for keeping state
 
 
+
 // so this starts the wasm but I should google what this does/how it works
 async function initWasm() {
   const go = new Go(); // this is an instance of the go runtime environment
@@ -243,15 +244,16 @@ function initEventListenersAndObjects() {
   });
 
   searchBtn.addEventListener("click", () => {
+    // search();
     renderResults();
   });
 
   deleteCorpusBtn.addEventListener("click", () => {
-    window.goKillCorpus()
+    window.goKillCorpus();
   });
 
   viewer = document.createElement("iframe");
-  viewer.id = "viewer"
+  viewer.id = "viewer";
   viewer.sandbox = 'allow-same-origin allow-top-navigation';
 }
 var fileInput;
@@ -290,3 +292,14 @@ initWasm().catch((err) => {
   console.error("Failed to load Wasm:", err);
   console.log("Error initializing Wasm (see console)");
 });
+
+window.addEventListener('visibilitychange', async (event) => {
+  // change this to also if on a "changed" flag bc that's a lot of needless file writing
+  if ("success" == await window.goSaveInvIndex() ) {
+    console.log("inverted index saved")
+  } else {
+    console.log("error saving inverted index")
+  }
+  event.preventDefault()
+});
+

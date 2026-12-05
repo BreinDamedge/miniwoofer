@@ -58,7 +58,7 @@ func IngestFileJS(mwfs *fileio.MWFS) js.Func {
 				ext := extFromFileName(args[0].String())
 				name := FileSystem.NewName() + ext
 				content := args[1].String()
-				err := FileSystem.WriteFile(name, content)
+				err := FileSystem.WriteDocument(name, content)
 				if err != nil {
 					reject.Invoke(js.Global().Get("Error").New(err.Error()))
 					return
@@ -233,7 +233,7 @@ func GetFileContentJS(mwfs *fileio.MWFS) js.Func {
 
 			go func() { //returns a string
 				filename := args[0].String()
-				data, err := FileSystem.ReadFile(filename)
+				data, err := FileSystem.ReadDocument(filename)
 				if err != nil {
 					reject.Invoke(js.Global().Get("Error").New(err.Error()))
 				}
@@ -268,6 +268,38 @@ func KillCorpusJS(mwfs *fileio.MWFS) js.Func {
 		// now return the function that returns the promise
 		return js.Global().Get("Promise").New(handler)
 	})
+}
+
+func SaveInvertedIndexJS(mwfs *fileio.MWFS, invIndx *impl.Bm25) js.Func {
+	return js.FuncOf(func(this js.Value, args []js.Value) any {
+		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
+			resolve := pArgs[0]
+			reject := pArgs[1]
+
+			go func() {
+				fmt.Println("start")
+				invIndxData, err := invIndx.DumpJsonData()
+				fmt.Println("json formed")
+				fmt.Println("error?:", err)
+				if err != nil {
+					fmt.Println("yes error:", err)
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				}
+				fmt.Println("actually writing now...")
+				if err := mwfs.WriteIndexData(string(invIndxData)); err != nil {
+					fmt.Println("writing error:", err)
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				}
+				resolve.Invoke("success")
+			}()
+
+			return nil
+		})
+
+		// now return the function that returns the promise
+		return js.Global().Get("Promise").New(handler)
+	})
+
 }
 
 func Mht2HtmlJS(mwfs *fileio.MWFS) js.Func {
@@ -319,12 +351,21 @@ func main() {
 	js.Global().Set("goKillCorpus", KillCorpusJS(&FileSystem))
 	js.Global().Set("goGetMhtAsHtml", Mht2HtmlJS(&FileSystem))
 	js.Global().Set("goSearch", SearchJS())
+	js.Global().Set("goSaveInvIndex", SaveInvertedIndexJS(&FileSystem, InvertedIndex))
 
 	// initialize the filesystem
 	FileSystem.Init()
 
-	// initialize he inverted index
-	InvertedIndex = impl.NewBm25() // WARN: doesn't load from save atm
+	// initialize the inverted index (the js should immediately load it)
+	InvertedIndex = impl.NewBm25()
+	invIndxData, err := FileSystem.ReadIndexData()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := InvertedIndex.LoadFromJsonData([]byte(invIndxData)); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("Loaded.")
 
 	<-c
 }

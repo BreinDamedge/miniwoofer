@@ -180,6 +180,7 @@ func (b *Bm25) Save(path string) error {
 	if err != nil {
 		return err
 	}
+
 	_, err = fmt.Fprintf(w, "%s", string(jsonData))
 	if err != nil {
 		return err
@@ -194,5 +195,23 @@ func (b *Bm25) Load(path string) error {
 	if err != nil {
 		return err
 	}
+	return json.Unmarshal(jsonData, b)
+}
+
+// dumps json formatted data
+func (b *Bm25) DumpJsonData() ([]byte, error) {
+	fmt.Println("starting dump")
+	jsonData, err := json.Marshal(*b)
+	fmt.Println("did dump")
+	if err != nil {
+		fmt.Println("there was an error")
+		return []byte{}, err
+	}
+	fmt.Println("all good")
+	return jsonData, nil
+}
+
+// loads json data into index
+func (b *Bm25) LoadFromJsonData(jsonData []byte) error {
 	return json.Unmarshal(jsonData, b)
 }
