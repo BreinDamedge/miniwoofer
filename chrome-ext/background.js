@@ -20,25 +20,29 @@ async function ensureAppOpen() {
 // toolbar click: capture + enqueue (instead of the whole thing that the example extension was doing)
 chrome.action.onClicked.addListener(async (tab) => {
   try {
+    // change the icon to show it's loading
     await chrome.action.setBadgeText({ text: '…' });
 
+    // download the page
     const blob = await chrome.pageCapture.saveAsMHTML({ tabId: tab.id }); // my goat
     if (!blob) throw new Error('No MHTML returned');
 
-    // the path is getting thrown away by ingestion atm but grab it anyway
-    const host = new URL(tab.url).hostname.replace(/^www\./, '');
+    // enqueue it
+    const host = new URL(tab.url).hostname.replace(/^www\./, ''); // the path is getting thrown away by ingestion atm but grab it anyway
     const path = `${Date.now()}.mht`;
-
     await enqueue([{ path, content: await blob.text() }]);
 
-    // update the button when it's done
+    // change the icon to show it's done
     await chrome.action.setBadgeBackgroundColor({ color: '#2e7d32' });
     await chrome.action.setBadgeText({ text: '✓' });
   } catch (err) {
+    // change the icon if something broke
     console.error(err);
     await chrome.action.setBadgeBackgroundColor({ color: '#c62828' });
     await chrome.action.setBadgeText({ text: '!' });
   }
+
+  // revert the icon to normal
   setTimeout(() => chrome.action.setBadgeText({ text: '' }), 2000);
 });
 
