@@ -1,0 +1,49 @@
+* {
+  margin: 0px;
+  padding: 0px;
+  border: 0px;
+}
+
+html, body {
+  min-height: 100%;
+}
+
+body {
+  overflow: hidden;
+}
+
+.loader {
+  position: absolute;
+  top: 0px;
+  bottom: 0px;
+  left: 0px;
+  right: 0px;
+  margin: auto;
+  width: 175px;
+  height: 100px;
+}
+.loader span {
+  display: block;
+  background: #ccc;
+  width: 7px;
+  height: 10%;
+  border-radius: 14px;
+  margin-right: 5px;
+  float: left;
+  margin-top: 25%;
+}
+
+
+
+.info {
+    width: 100%;
+    color: #423b3b;
+    height: 32px;
+    font-size: 18px;
+    margin: 5px auto;
+    line-height: 32px;
+    text-align: center;
+    font-family: arial,sans-serif;
+    padding-top: 200px;
+}
+

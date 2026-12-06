@@ -37,6 +37,7 @@ func extFromFileName(filename string) string {
 		case "md":
 		default:
 			// unsupported file extension, dump as text
+			fmt.Println("Unuspported file extension")
 			ext = "txt"
 		}
 	}

@@ -30,24 +30,32 @@ function ext(msg) {
   });
 }
 
+
 async function drainFromExtension() {
   // grab the queue of files
   const res = await ext({ type: 'TAKE_PENDING' });
 
-  if (!res?.files?.length) {
-    // no files to ingest
-    return
-  }
+  // quit if there's nothing
+  if (!res?.files?.length) return;
+
   const done = [];
   for (const f of res.files) {
-    console.log("draining")
+    // new: skip malformed entries instead of writing junk
+    if (typeof f?.path !== 'string' || typeof f?.content !== 'string') {
+      console.warn('Skipping malformed queue entry', f);
+      console.warn(typeof f?.path, typeof f?.content);
+      continue;
+    }
     await goIngestFile(f.path, f.content);
     done.push(f.path);
     filesAddedSinceLastSave = true;
   }
+
   await ext({ type: 'ACK', paths: done });
   if (new URLSearchParams(location.search).has('drain')) window.close();
 }
+
+
 
 drainFromExtension();
 document.addEventListener('visibilitychange', () => {

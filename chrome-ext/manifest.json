@@ -3,8 +3,8 @@
   "name": "miniwoofer page capturer",
   "version": "0.0.1",
   "offline_enabled": true,
-  "permissions": [ "storage", "tabs" ],
-  "action": { "default_title": "Enqueue test file" },
+  "permissions": [ "storage", "tabs", "unlimitedStorage", "activeTab", "contextMenus", "pageCapture", "downloads" ],
+  "action": { "default_title": "Page Capture" },
   "background": { "service_worker": "background.js" },
   "externally_connectable": { "matches": ["http://localhost:*/*"] },
   "description": "miniwoofer page capture extention"

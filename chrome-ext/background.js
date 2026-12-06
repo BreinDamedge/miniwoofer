@@ -3,21 +3,8 @@
 // app when the app asks for it, but this will be adapted to grab mhtml dumps
 // of pages to archive instead of just dumping a number.
 
-const APP_URL = 'http://localhost:8080/?drain=1';
 
-
-async function enqueue(files) { // files: [{path, data: base64}]  // so this adds to the pending files
-  const { pending = [] } = await chrome.storage.local.get('pending');
-  await chrome.storage.local.set({ pending: pending.concat(files) });
-  await ensureAppOpen();
-}
-
-async function ensureAppOpen() {
-  const tabs = await chrome.tabs.query({ url: 'http://localhost/*'});
-  if (tabs.length) return;                       // app will pick it up on focus/poll
-  const tab = await chrome.tabs.create({ url: APP_URL, active: false });
-}
-
+// code for dequeuing files from the download queue
 chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
   (async () => {
     if (msg.type === 'PING') return sendResponse({ ok: true });
@@ -35,10 +22,9 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
   return true; // async response
 });
 
-// actual enqueue trigger (dummy for now with a timestamp and random data)
-chrome.action.onClicked.addListener(async () => {
-  const path = `${new Date().toISOString().replace(/[:.]/g, '-')}.txt`;
-  const content = String(Math.random());
-  console.log('Enqueuing', path, content);
-  await enqueue([{ path, content }]);
-});
+
+// mht grabbing stuff
+importScripts("lib/config.js");
+importScripts("lib/chrome.js");
+importScripts("lib/runtime.js");
+importScripts("lib/common.js");
