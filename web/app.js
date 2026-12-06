@@ -125,7 +125,7 @@ async function openPage(pageName) {
   currentPageName = pageName;
 
   // set viewer as root element of body
-  expandViewer()
+  expandViewer();
 
   viewer.onload = () => {
     if (viewer.contentDocument) {
@@ -133,6 +133,17 @@ async function openPage(pageName) {
     }
   };
   viewer.srcdoc = html;
+}
+
+
+// function should load tutorial info in the page iframe renderer
+async function displayHelpMsg() {
+  const response = await fetch("./TutorialInfo.html")
+  if (!response.ok) {
+    throw new Error(`HTTP error! Status: ${response.status}`);
+  }
+  expandViewer();
+  viewer.srcdoc = await response.text();
 }
 
 async function expandViewer() {
@@ -253,8 +264,10 @@ function initEventListenersAndObjects() {
     window.goKillCorpus();
   });
 
-  helpBtn.addEventListener("click", () => {
-    // displayHelpMsg()   // function should load tutorial info in the page iframe renderer
+  helpBtn.addEventListener("click", async () => {
+    console.log("clicked")
+    await displayHelpMsg()   // function should load tutorial info in the page iframe renderer
+    console.log("done")
   });
 
   viewer = document.createElement("iframe");
@@ -266,6 +279,7 @@ var searchBtn;
 var deleteCorpusBtn;
 var resultsList;
 var viewer;
+var helpBtn;
 loadMainPage();
 // for page refocus
 const root = document.documentElement;

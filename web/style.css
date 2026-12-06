@@ -53,27 +53,15 @@ body {
 /* currently uncanny valley button */
 .custom-file-btn {
   appearance: button;
-  text-rendering: auto;
-  color: buttontext;
-  letter-spacing: normal;
-  word-spacing: normal;
-  line-height: normal;
-  text-transform: none;
-  text-indent: 0px;
-  text-shadow: none;
   display: inline-block;
+  padding: 1px 6px;
+  border: 2px outset buttonborder;
+  border-radius: 3px;
+  background-color: buttonface;
+  color: buttontext;
   text-align: center;
   cursor: default;
   box-sizing: border-box;
-  background-color: buttonface;
-  margin: 0em 0em 0em 0em;
-  padding-block: 1px;
-  padding-inline: 6px;
-  border-width: 2px;
-  border-style: outset;
-  border-color: buttonborder;
-  border-image: none;
-  border-radius: 3px;
 }
 
 .link-button {
