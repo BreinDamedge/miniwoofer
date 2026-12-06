@@ -3,7 +3,7 @@
   "name": "miniwoofer page capturer",
   "version": "0.0.1",
   "offline_enabled": true,
-  "permissions": [ "storage", "tabs", "unlimitedStorage", "activeTab", "contextMenus", "pageCapture", "downloads" ],
+  "permissions": [ "storage", "tabs", "unlimitedStorage", "activeTab", "pageCapture" ],
   "action": { "default_title": "Save page to miniwoofer" },
   "background": { "service_worker": "background.js" },
   "externally_connectable": { "matches": ["http://localhost:*/*"] },
