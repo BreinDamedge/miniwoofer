@@ -1,5 +1,5 @@
-const APP_URL = 'http://localhost:8080/?drain=1';
-const APP_MATCH = 'http://localhost/*';
+const APP_URL = 'https://miniwoofer.app/?drain=1';
+const APP_MATCH = 'https://miniwoofer.app/*';
 
 async function enqueue(files) {
   const { pending = [] } = await chrome.storage.local.get('pending');

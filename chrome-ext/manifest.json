@@ -6,7 +6,7 @@
   "permissions": [ "storage", "tabs", "unlimitedStorage", "activeTab", "pageCapture" ],
   "action": { "default_title": "Save page to miniwoofer" },
   "background": { "service_worker": "background.js" },
-  "externally_connectable": { "matches": ["http://localhost:*/*"] },
+  "externally_connectable": { "matches": ["http://localhost:*/*", "https://miniwoofer.app/*"]] },
   "description": "miniwoofer page capture extention"
 }
 
