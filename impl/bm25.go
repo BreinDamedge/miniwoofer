@@ -49,6 +49,23 @@ func NewBm25() *Bm25 {
 	return b
 }
 
+func ForwardBackslashes(windows_path_ string) string {
+	// replace all the backslashes in windows_path_ with forward slashes
+	// going to treat it as a utf-8 string for now
+	// convert to a rune slice then replace chars
+	runes := []rune(windows_path_)
+	num_chars := len(runes)
+	backslash := rune('\\')
+	forwardslash := rune('/')
+	for i := range num_chars {
+		if runes[i] == backslash {
+			runes[i] = forwardslash
+		}
+	}
+
+	return string(runes)
+}
+
 // TODO: change tokens to ints, and have a map of int -> str for token id -> string representation
 func (b *Bm25) Append(id string, tokens []string) error {
 	norm_id := ForwardBackslashes(id)
@@ -148,11 +165,6 @@ func (b *Bm25) Params() (float64, float64) {
 	return b.B, b.K1
 }
 
-func (b *Bm25) SetParams(cfg Bm25Parameters) {
-	b.B = cfg.B
-	b.K1 = cfg.K1
-}
-
 // Saves the bm25 to a json file, pretty simple
 func (b *Bm25) Save(path string) error {
 	jsonData, err := json.Marshal(*b)
@@ -168,6 +180,7 @@ func (b *Bm25) Save(path string) error {
 	if err != nil {
 		return err
 	}
+
 	_, err = fmt.Fprintf(w, "%s", string(jsonData))
 	if err != nil {
 		return err
@@ -183,4 +196,22 @@ func (b *Bm25) Load(path string) error {
 		return err
 	}
 	return json.Unmarshal(jsonData, b)
+}
+
+// dumps json formatted data
+func (b *Bm25) DumpJsonData() ([]byte, error) {
+	if b == nil {
+		fmt.Println("!!!b is a nil pointer!!!")
+	}
+	jsonData, err := json.Marshal(*b)
+	if err != nil {
+		return []byte{}, err
+	}
+	return jsonData, nil
+}
+
+// loads json data into index
+func (b *Bm25) LoadFromJsonData(jsonData []byte) error {
+	err := json.Unmarshal(jsonData, b)
+	return err
 }

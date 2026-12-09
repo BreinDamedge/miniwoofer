@@ -1,0 +1,365 @@
+//go:build js && wasm
+
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"log"
+	"mime"
+	"regexp" // for query stemming
+	"strings"
+	"syscall/js"
+
+	"github.com/breindamedge/minimhtml"
+
+	"miniwoofer/fileio"
+	"miniwoofer/impl"
+	"miniwoofer/miniparsing"
+)
+
+var FileSystem = fileio.MWFS{}
+var FileId2Title = map[string]string{}
+var Location2FileIds = map[string][]string{}
+var InvertedIndex *impl.Bm25
+
+func extFromFileName(filename string) string {
+	labelParts := strings.Split(filename, ".")
+	var ext string
+	if len(labelParts) == 0 {
+		ext = "txt"
+	} else {
+		ext = labelParts[len(labelParts)-1]
+		switch ext {
+		case "txt":
+		case "mht":
+		case "pdf":
+		case "md":
+		default:
+			// unsupported file extension, dump as text
+			fmt.Println("Unuspported file extension")
+			ext = "txt"
+		}
+	}
+	return "." + ext
+}
+
+func IngestFileJS(mwfs *fileio.MWFS) js.Func {
+	return js.FuncOf(func(this js.Value, args []js.Value) any {
+		// what is a handler?
+		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
+			resolve := pArgs[0]
+			reject := pArgs[1]
+
+			// so we start the evil blocking function in a goroutine
+			go func() {
+				if len(args) < 2 {
+					reject.Invoke(js.Global().Get("Error").New(fmt.Errorf("IngestFile recieved %d arguments, expected >= 2.\n", len(args))))
+				}
+				ext := extFromFileName(args[0].String())
+				name := FileSystem.NewName() + ext
+				content := args[1].String()
+				err := FileSystem.WriteDocument(name, content)
+				if err != nil {
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+					return
+				}
+				// start goroutine here that parses the new file.
+				go ParseNewFile(name)
+				resolve.Invoke()
+			}()
+
+			return nil
+		})
+
+		// since the js.Funcof is an async function we need to return a promise (which i guess is
+		// a js.Func type still)
+		return js.Global().Get("Promise").New(handler)
+	})
+}
+
+func ParseNewFile(filename string) error {
+	fmt.Println("Parsing:", filename)
+	// figure out the type of file from extension
+	ext := extFromFileName(filename) // NOTE: you can use this to index into a map of file handlers like before but rn we're assuming mhtml
+	mime_type := mime.TypeByExtension(ext)
+	handler, ok := miniparsing.FileHandlers[mime_type]
+	if !ok {
+		fmt.Printf("not ok while parsing '%s'\n", filename)
+		fmt.Printf("mime type was: '%s'\n", mime_type)
+		fmt.Printf("ext was: '%s'\n", ext)
+		return nil
+	}
+
+	// load the file from disk (using hackpad functions)
+	data, err := FileSystem.ReadDocument(filename)
+	if err != nil {
+		fmt.Println(err)
+		log.Fatal(err)
+		return err
+	}
+
+	// extract title and add it to FileId -> Title map (this should go back to being metadb but I'll do that in a bit)
+	title, err := handler.ExtractTitle(bytes.NewReader(data))
+	if err != nil {
+		fmt.Println("ExtractTile() failed while parsing:", filename)
+		log.Fatal(err)
+	}
+	FileId2Title[filename] = title
+
+	// get it's keywords & update the forward & inverted index
+	tokens, err := handler.Tokenize(bytes.NewReader(data))
+	if err := InvertedIndex.Append(filename, tokens); err != nil {
+		fmt.Println("InvertedIndex append failed while parsing:", filename)
+		log.Fatal(err)
+	}
+
+	// get it's location & update the Location -> FileId map
+	// ...
+
+	return nil
+}
+
+func search(query string) ([]string, error) {
+	// stem query
+	re := regexp.MustCompile(`((?:".*?" *)|(?:(?:\S+? +)))`)
+	search_terms := []string{}
+	for _, match := range re.FindAllStringSubmatch(query+" ", -1) {
+		if len(match) > 1 {
+			search_terms = append(search_terms, strings.Trim(strings.ToLower(match[1]), ` "`))
+		}
+	}
+
+	// do search
+	results, err := InvertedIndex.Search(search_terms)
+	if err != nil {
+		fmt.Println("error during search:", err)
+		return []string{}, err
+	}
+
+	// return list of ids
+	out := []string{}
+	for _, res := range results {
+		out = append(out, res.Id)
+	}
+
+	return out, nil
+}
+
+func SearchJS() js.Func {
+	// so you have to wrap it in it's own javascript function and make that
+	// function return a promise bc this thing is async
+	return js.FuncOf(func(this js.Value, args []js.Value) any {
+		// what is a handler?
+		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
+			resolve := pArgs[0]
+			reject := pArgs[1]
+
+			// so we start the evil blocking function in a goroutine
+			go func() {
+				query := args[0].String()
+				results, err := search(query)
+				if err != nil {
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				} else {
+					// convert to js values
+					arr := js.Global().Get("Array").New(len(results))
+					for i, r := range results {
+						arr.SetIndex(i, r)
+					}
+					resolve.Invoke(arr)
+				}
+
+			}()
+
+			return nil
+		})
+
+		return js.Global().Get("Promise").New(handler)
+	})
+}
+
+func ListCorpus(this js.Value, args []js.Value) any {
+	filepaths, err := FileSystem.ListCorpus() // <- this line! if I comment it out then there's no deadlock
+	if err != nil {
+		log.Fatal("Listing Files Failed:", err)
+	}
+	jsPaths := js.Global().Get("Array").New()
+	for _, v := range filepaths {
+		jsPaths.Call("push", v)
+	}
+	return []any{}
+}
+
+// kill me now (bit of an over reaction past jacob, you've got this)
+func ListCorpusJS(mwfs *fileio.MWFS) js.Func {
+	// so you have to wrap it in it's own javascript function and make that
+	// function return a promise bc this thing is async
+	return js.FuncOf(func(this js.Value, args []js.Value) any {
+		// what is a handler?
+		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
+			resolve := pArgs[0]
+			reject := pArgs[1]
+
+			// so we start the evil blocking function in a goroutine
+			go func() {
+				files, err := mwfs.ListCorpus()
+				if err != nil {
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+					return
+				}
+
+				arr := js.Global().Get("Array").New(len(files))
+				for i, f := range files {
+					arr.SetIndex(i, f)
+				}
+				resolve.Invoke(arr)
+			}()
+
+			return nil
+		})
+
+		// since the js.Funcof is an async function we need to return a promise (which i guess is
+		// a js.Func type still)
+		return js.Global().Get("Promise").New(handler)
+	})
+}
+
+// now let's make the readfile async as well
+func GetFileContentJS(mwfs *fileio.MWFS) js.Func {
+	return js.FuncOf(func(this js.Value, args []js.Value) any {
+		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
+			resolve := pArgs[0]
+			reject := pArgs[1]
+
+			go func() { //returns a string
+				filename := args[0].String()
+				data, err := FileSystem.ReadDocument(filename)
+				if err != nil {
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				}
+				content := string(data)
+
+				resolve.Invoke(js.ValueOf(content))
+			}()
+
+			return nil
+		})
+
+		// now return the function that returns the promise
+		return js.Global().Get("Promise").New(handler)
+	})
+}
+
+func KillCorpusJS(mwfs *fileio.MWFS) js.Func {
+	return js.FuncOf(func(this js.Value, args []js.Value) any {
+		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
+			resolve := pArgs[0]
+
+			go func() { //returns a string
+				mwfs.KILL_THE_WHOLE_FILESYSTEM_BE_REALLY_SURE_IF_YOU_CALL_THIS()
+				// then reinitialize the corpus
+				mwfs.Init()
+				resolve.Invoke()
+			}()
+
+			return nil
+		})
+
+		// now return the function that returns the promise
+		return js.Global().Get("Promise").New(handler)
+	})
+}
+
+func SaveInvertedIndexJS(mwfs *fileio.MWFS, invIndx **impl.Bm25) js.Func { // NOTE: uses double pointer bc sometimes the value moves ig.
+	return js.FuncOf(func(this js.Value, args []js.Value) any {
+		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
+			resolve := pArgs[0]
+			reject := pArgs[1]
+
+			go func() {
+				invIndxData, err := (*invIndx).DumpJsonData()
+				if err != nil {
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				}
+				if err := mwfs.WriteIndexData(string(invIndxData)); err != nil {
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				}
+				resolve.Invoke("success")
+			}()
+
+			return nil
+		})
+
+		// now return the function that returns the promise
+		return js.Global().Get("Promise").New(handler)
+	})
+
+}
+
+func Mht2HtmlJS(mwfs *fileio.MWFS) js.Func {
+	return js.FuncOf(func(this js.Value, args []js.Value) any {
+		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
+			resolve := pArgs[0]
+			reject := pArgs[1]
+
+			go func() { //returns a string
+				filename := args[0].String()
+				data, err := FileSystem.ReadDocument(filename)
+				if err != nil {
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				}
+
+				content, err := minimhtml.BuffMht2Html(data)
+				if err != nil {
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				}
+
+				resolve.Invoke(js.ValueOf(content))
+			}()
+
+			return nil
+		})
+
+		// now return the function that returns the promise
+		return js.Global().Get("Promise").New(handler)
+	})
+}
+
+func Hello(this js.Value, args []js.Value) any {
+	fmt.Println("hello world!")
+	return "hello"
+}
+
+func main() {
+	c := make(chan struct{})
+
+	// add mime extentions that may not exist by default
+	mime.AddExtensionType(".mht", "multipart/related")
+	mime.AddExtensionType(".mhtml", "multipart/related")
+
+	// all the stuff you wanna call from js
+	js.Global().Set("goIngestFile", IngestFileJS(&FileSystem))
+	js.Global().Set("goGetFileContent", GetFileContentJS(&FileSystem))
+	js.Global().Set("goPrint", js.FuncOf(Hello))
+	js.Global().Set("goListCorpus", ListCorpusJS(&FileSystem))
+	js.Global().Set("goKillCorpus", KillCorpusJS(&FileSystem))
+	js.Global().Set("goGetMhtAsHtml", Mht2HtmlJS(&FileSystem))
+	js.Global().Set("goSearch", SearchJS())
+	js.Global().Set("goSaveInvIndex", SaveInvertedIndexJS(&FileSystem, &InvertedIndex))
+
+	// initialize the filesystem
+	FileSystem.Init()
+
+	// initialize the inverted index (the js should immediately load it)
+	InvertedIndex = impl.NewBm25()
+	invIndxData, err := FileSystem.ReadIndexData()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := InvertedIndex.LoadFromJsonData([]byte(invIndxData)); err != nil {
+		log.Fatal(err)
+	}
+
+	<-c
+}

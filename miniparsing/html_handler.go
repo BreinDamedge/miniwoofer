@@ -1,9 +1,7 @@
-package impl
+package miniparsing
 
 import (
 	"io"
-	"io/fs"
-	"net/http"
 	"regexp"
 )
 
@@ -29,9 +27,4 @@ func (_ HtmlHandler) ExtractTitle(x io.Reader) (string, error) {
 		return matches[1], nil
 	}
 	return "", nil
-}
-
-func (_ HtmlHandler) ServeFile(fs fs.FS, w http.ResponseWriter, filepath string, extension string, cfg Config) {
-	ServeFile(fs, w, filepath, "html")
-	WriteWidget(w, filepath)
 }
