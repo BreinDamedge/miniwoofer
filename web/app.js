@@ -253,10 +253,12 @@ function initEventListenersAndObjects() {
   helpBtn = document.getElementById("help-btn");
   // rebind event listeners since the document elements got remade
   fileInput.addEventListener("change", async (event) => {
+    // TODO: find a way to parallelize this loop
     for (const file of event.target.files) {
       const text = await file.text();
       if (typeof window.goIngestFile === "function") {
         window.goIngestFile(file.name, text);
+        filesAddedSinceLastSave = true;
       }
     }
 
