@@ -334,3 +334,11 @@ window.addEventListener('visibilitychange', async (event) => {
   }
 });
 
+
+// service worker for pwa install
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/pwaInstallServiceWorker.js');
+  });
+}
+

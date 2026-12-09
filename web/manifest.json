@@ -1,0 +1,18 @@
+{
+  "name": "miniwoofer",
+  "short_name": "miniwoofer",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "icons/blueM-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/blueM-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
