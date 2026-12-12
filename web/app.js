@@ -261,6 +261,7 @@ function initEventListenersAndObjects() {
         filesAddedSinceLastSave = true;
       }
     }
+    SaveChangedIndex()
 
     resultsList.innerHTML = "";
   });
@@ -322,7 +323,7 @@ initWasm().catch((err) => {
   console.log("Error initializing Wasm (see console)");
 });
 
-window.addEventListener('visibilitychange', async (event) => {
+async function SaveChangedIndex() {
   // only save if you've added files
   if (filesAddedSinceLastSave) {
     if ("success" == await window.goSaveInvIndex() ) {
@@ -332,8 +333,11 @@ window.addEventListener('visibilitychange', async (event) => {
     }
 
     filesAddedSinceLastSave = false
-
   }
+}
+
+window.addEventListener('visibilitychange', async (event) => {
+  SaveChangedIndex()
 });
 
 

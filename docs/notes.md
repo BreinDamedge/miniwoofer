@@ -73,3 +73,5 @@ Now I'm thinking about a wasm app again and I'd like to write down why I think i
 So yeah mostly it'd be the incredible ease of use and install that would be the benefit.
 
 I've taken some design notes in my notebook and now I'm going to try and make a little proof of concept.
+
+time to make export export a zip file.
