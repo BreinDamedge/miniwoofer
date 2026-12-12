@@ -263,6 +263,7 @@ func GetFileContentJS(mwfs *fileio.MWFS) js.Func {
 	})
 }
 
+// WARN: if you delete the corpus the metadata in memory isn't nuked and then if you do something to trigger a metadata save before you refresh the page it'll dump stale indexes and stuff to disk.
 func KillCorpusJS(mwfs *fileio.MWFS) js.Func {
 	return js.FuncOf(func(this js.Value, args []js.Value) any {
 		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
