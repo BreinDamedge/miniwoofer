@@ -283,7 +283,7 @@ func KillCorpusJS(mwfs *fileio.MWFS) js.Func {
 	})
 }
 
-func SaveInvertedIndexJS(mwfs *fileio.MWFS, invIndx **impl.Bm25) js.Func { // NOTE: uses double pointer bc sometimes the value moves ig.
+func SaveMetadataJS(mwfs *fileio.MWFS, invIndx **impl.Bm25) js.Func { // NOTE: uses double pointer bc sometimes the value moves ig.
 	return js.FuncOf(func(this js.Value, args []js.Value) any {
 		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
 			resolve := pArgs[0]
@@ -297,8 +297,13 @@ func SaveInvertedIndexJS(mwfs *fileio.MWFS, invIndx **impl.Bm25) js.Func { // NO
 				if err := mwfs.WriteIndexData(string(invIndxData)); err != nil {
 					reject.Invoke(js.Global().Get("Error").New(err.Error()))
 				}
+				if err := FileSystem.SaveId2Title(FileId2Title); err != nil {
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				}
 				resolve.Invoke("success")
 			}()
+
+			// also marshal and save the file_id -> title map
 
 			return nil
 		})
@@ -358,7 +363,7 @@ func main() {
 	js.Global().Set("goKillCorpus", KillCorpusJS(&FileSystem))
 	js.Global().Set("goGetMhtAsHtml", Mht2HtmlJS(&FileSystem))
 	js.Global().Set("goSearch", SearchJS())
-	js.Global().Set("goSaveInvIndex", SaveInvertedIndexJS(&FileSystem, &InvertedIndex))
+	js.Global().Set("goSaveMeta", SaveMetadataJS(&FileSystem, &InvertedIndex))
 
 	// initialize the filesystem
 	FileSystem.Init()
@@ -370,6 +375,12 @@ func main() {
 		log.Fatal(err)
 	}
 	if err := InvertedIndex.LoadFromJsonData([]byte(invIndxData)); err != nil {
+		log.Fatal(err)
+	}
+
+	// grab the map
+	FileId2Title, err = FileSystem.LoadId2Title()
+	if err != nil {
 		log.Fatal(err)
 	}
 

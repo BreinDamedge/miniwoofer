@@ -4,6 +4,7 @@ package fileio
 
 import (
 	"context" // what is this? https://pkg.go.dev/context it creates the Context type (so informative) but it's used for IPC it looks like.
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -26,6 +27,7 @@ const CORPUS_PERMS = 0644
 const METADATA_PATH = ".metadata"
 const METADATA_PERMS = 0644
 const INDEX_FILENAME = "bm25.json"
+const ID2TITLE_FILENAME = "id2title.json"
 
 type MWFS struct {
 	fs *indexeddb.FS
@@ -55,6 +57,12 @@ func (mwfs *MWFS) Init() error {
 			log.Fatal("failed to dump dummy bm25 invIndex:", err)
 		}
 		mwfs.WriteIndexData(string(data)) // empty json
+	}
+	if !mwfs.Exists(METADATA_PATH + "/" + ID2TITLE_FILENAME) {
+		dummy := map[string]string{}
+		if err := mwfs.SaveId2Title(dummy); err != nil {
+			log.Fatal("failed to dump dummy map:", err)
+		}
 	}
 
 	return err
@@ -173,4 +181,37 @@ func (mwfs *MWFS) ListCorpus() ([]string, error) {
 		log.Fatal("Corpus Listing Failed:", err)
 	}
 	return files, err
+}
+
+func (mwfs *MWFS) SaveMapJson(stringMap map[string]string, filepath string) error {
+	b, err := json.Marshal(stringMap)
+	if err != nil {
+		return err
+	}
+	return mwfs.WriteFile(filepath, string(b))
+}
+
+func (mwfs *MWFS) LoadMapJson(filepath string) (map[string]string, error) {
+	b, err := mwfs.ReadFile(filepath)
+	if err != nil {
+		return nil, err
+	}
+	stringMap := make(map[string]string)
+	err = json.Unmarshal(b, &stringMap)
+	if err != nil {
+		return nil, err
+	}
+	return stringMap, nil
+}
+
+func (mwfs *MWFS) SaveId2Title(id2titleMap map[string]string) error {
+	return mwfs.SaveMapJson(id2titleMap, METADATA_PATH+"/"+ID2TITLE_FILENAME)
+}
+
+func (mwfs *MWFS) LoadId2Title() (map[string]string, error) {
+	id2Title, err := mwfs.LoadMapJson(METADATA_PATH + "/" + ID2TITLE_FILENAME)
+	if err != nil {
+		return nil, err
+	}
+	return id2Title, nil
 }

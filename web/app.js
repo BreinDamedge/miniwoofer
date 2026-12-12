@@ -54,7 +54,7 @@ async function drainFromExtension() {
   await ext({ type: 'ACK', paths: done });
   if (new URLSearchParams(location.search).has('drain')) window.close();
 
-  SaveChangedIndex()
+  SaveMetaData()
 }
 
 
@@ -263,7 +263,7 @@ function initEventListenersAndObjects() {
         filesAddedSinceLastSave = true;
       }
     }
-    SaveChangedIndex()
+    SaveMetaData()
 
     resultsList.innerHTML = "";
   });
@@ -321,7 +321,7 @@ const refocusInterval = setInterval(() => {
 // WARN: don't do this bc it's a bandaid. the index seems to not be saving completely right so I'll just do it more than once
 // TODO: make this an event that triggers after the index is changed and a time window has passed without it changing any more.
 const resaveInvertedIndexInterval = setInterval(() => {
-  SaveChangedIndex()
+  SaveMetaData()
 }, 1000);
 
 
@@ -332,10 +332,10 @@ initWasm().catch((err) => {
   console.log("Error initializing Wasm (see console)");
 });
 
-async function SaveChangedIndex() {
+async function SaveMetaData() {
   // only save if you've added files
   if (filesAddedSinceLastSave) {
-    if ("success" == await window.goSaveInvIndex() ) {
+    if ("success" == await window.goSaveMeta() ) {
       console.log("inverted index saved")
     } else {
       console.log("error saving inverted index")
@@ -346,7 +346,7 @@ async function SaveChangedIndex() {
 }
 
 window.addEventListener('visibilitychange', async (event) => {
-  SaveChangedIndex()
+  SaveMetaData()
 });
 
 
