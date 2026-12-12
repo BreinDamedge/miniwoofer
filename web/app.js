@@ -53,6 +53,8 @@ async function drainFromExtension() {
 
   await ext({ type: 'ACK', paths: done });
   if (new URLSearchParams(location.search).has('drain')) window.close();
+
+  SaveChangedIndex()
 }
 
 

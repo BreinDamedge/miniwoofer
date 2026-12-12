@@ -57,7 +57,7 @@ so now to implement all this. I should make a todo list and think a bit more bef
 waaaait guys. I got another idea (I'm full of ideas, real ideas guy here) so, if the only reason that we're re-linking content is to map to pages that we already have, then can we map them to other files we have on disk?
 okay, 2 questions to anwer:
 - [ ] can a link link to a file on disk?
-- [ ] can you "open a file from disk" when it's not really on disk and it's actually just a buffer in memory (yes in linux obviously but how in generral)?
+- [ ] can you "open a file from disk" when it's not really on disk and it's actually just a buffer in memory (yes in linux obviously but how in general)?
   * this would be so that we can open the mhtml file that's had it's html outlinks replaced with our local copies
 
 and if all this is possible, now we're back to our miniwoofer running in a wasm app possibility again.
