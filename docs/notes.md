@@ -75,3 +75,5 @@ So yeah mostly it'd be the incredible ease of use and install that would be the 
 I've taken some design notes in my notebook and now I'm going to try and make a little proof of concept.
 
 time to make export export a zip file.
+
+just added the github cloudflare app to the repo to see if it fixes the automatic deployment issue (there is no automatic deployment)
