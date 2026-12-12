@@ -2,11 +2,15 @@
   "manifest_version": 3,
   "name": "miniwoofer page capturer",
   "version": "0.0.1",
+  "key": "bfhnpmofofcinffegfncmfpacofbpopf",
   "offline_enabled": true,
   "permissions": [ "storage", "tabs", "unlimitedStorage", "activeTab", "pageCapture" ],
   "action": { "default_title": "Save page to miniwoofer" },
   "background": { "service_worker": "background.js" },
-  "externally_connectable": { "matches": ["http://localhost:*/*", "https://miniwoofer.app/*"]] },
-  "description": "miniwoofer page capture extention"
+  "externally_connectable": { "matches": ["http://localhost:*/*", "https://miniwoofer.app/*" ] },
+  "description": "miniwoofer page capture extention",
+  "icons": {
+    "128": "blueM-128.png"
+  }
 }
 

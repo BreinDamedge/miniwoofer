@@ -7,3 +7,4 @@ result
 # ignore build files
 *.exe
 web/*.wasm
+*.zip

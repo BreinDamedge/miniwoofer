@@ -15,7 +15,7 @@ async function initWasm() {
 }
 
 // EXTENTION FILE INGESTION START =========================================================================
-const EXT_ID = 'cbpolnecfahjonimmlbpmoejehebkkmf' // anytime you change the ext you'll need to change this :pensive:
+const EXT_ID = "bfhnpmofofcinffegfncmfpacofbpopf"
 // NOTE: consider loading ^this from a config file that can be changed through the UI.
 
 function ext(msg) {
