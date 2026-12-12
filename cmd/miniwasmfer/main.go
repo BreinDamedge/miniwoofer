@@ -105,7 +105,10 @@ func ParseNewFile(filename string) error {
 		fmt.Println("ExtractTile() failed while parsing:", filename)
 		log.Fatal(err)
 	}
+
+	//log
 	FileId2Title[filename] = title
+	fmt.Println(filename, "->", title)
 
 	// get it's keywords & update the forward & inverted index
 	tokens, err := handler.Tokenize(bytes.NewReader(data))
@@ -120,7 +123,7 @@ func ParseNewFile(filename string) error {
 	return nil
 }
 
-func search(query string) ([]string, error) {
+func search(query string) ([]string, []string, error) {
 	// stem query
 	re := regexp.MustCompile(`((?:".*?" *)|(?:(?:\S+? +)))`)
 	search_terms := []string{}
@@ -134,16 +137,22 @@ func search(query string) ([]string, error) {
 	results, err := InvertedIndex.Search(search_terms)
 	if err != nil {
 		fmt.Println("error during search:", err)
-		return []string{}, err
+		return []string{}, []string{}, err
 	}
 
 	// return list of ids
-	out := []string{}
+	ids := []string{}
+	titles := []string{}
 	for _, res := range results {
-		out = append(out, res.Id)
+		ids = append(ids, res.Id)
+		title, ok := FileId2Title[res.Id]
+		if !ok {
+			title = res.Id
+		}
+		titles = append(titles, title)
 	}
 
-	return out, nil
+	return ids, titles, nil
 }
 
 func SearchJS() js.Func {
@@ -158,14 +167,17 @@ func SearchJS() js.Func {
 			// so we start the evil blocking function in a goroutine
 			go func() {
 				query := args[0].String()
-				results, err := search(query)
+				ids, titles, err := search(query)
 				if err != nil {
 					reject.Invoke(js.Global().Get("Error").New(err.Error()))
 				} else {
 					// convert to js values
-					arr := js.Global().Get("Array").New(len(results))
-					for i, r := range results {
-						arr.SetIndex(i, r)
+					arr := js.Global().Get("Array").New(len(ids))
+					for i, id := range ids {
+						pair := js.Global().Get("Array").New(2)
+						pair.SetIndex(0, id)
+						pair.SetIndex(1, titles[i])
+						arr.SetIndex(i, pair)
 					}
 					resolve.Invoke(arr)
 				}

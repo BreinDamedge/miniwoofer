@@ -77,3 +77,20 @@ I've taken some design notes in my notebook and now I'm going to try and make a 
 time to make export export a zip file.
 
 just added the github cloudflare app to the repo to see if it fixes the automatic deployment issue (there is no automatic deployment)
+
+making the links appear as the titles: Search will return a list of ids and their matching titles. on display in the ui there will be the links as usual but they'll contain the data of the file id and the title. the title will be displayed and the id stored inside it somehow.
+since this is the current code:
+```js
+      for (const name of files) { // get a list of file names dynamically from the filesystem
+        const li = document.createElement("li");
+        const lab = document.createElement("label");
+        lab.textContent = name;
+        lab.classList.add("link-button")
+        lab.addEventListener("click", () => openPage(name));
+        li.appendChild(lab);
+        resultsList.appendChild(li);
+```
+
+I'll change it by changing the text content to the title and the openPage call will still point to the file id.
+So I just need to figure out how to make the search function return two lists or a list of tuples.
+

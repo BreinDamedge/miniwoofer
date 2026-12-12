@@ -186,12 +186,12 @@ async function search() {
       li.appendChild(text);
       resultsList.appendChild(li);
   } else {
-    for (const name of results) { // get a list of file names dynamically from the filesystem
+    for (const [id, title] of results) { // get a list of file names dynamically from the filesystem
       const li = document.createElement("li");
       const lab = document.createElement("label");
-      lab.textContent = name;
+      lab.textContent = title;
       lab.classList.add("link-button")
-      lab.addEventListener("click", () => openPage(name));
+      lab.addEventListener("click", () => openPage(id));
       li.appendChild(lab);
       resultsList.appendChild(li);
     }
@@ -317,6 +317,13 @@ const refocusInterval = setInterval(() => {
     root.focus();
   }
 }, 1000);
+
+// WARN: don't do this bc it's a bandaid. the index seems to not be saving completely right so I'll just do it more than once
+// TODO: make this an event that triggers after the index is changed and a time window has passed without it changing any more.
+const resaveInvertedIndexInterval = setInterval(() => {
+  SaveChangedIndex()
+}, 1000);
+
 
 
 // oo you have error handling!?!?! that's awesome!
