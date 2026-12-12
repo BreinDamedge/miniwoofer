@@ -336,9 +336,9 @@ async function SaveMetaData() {
   // only save if you've added files
   if (filesAddedSinceLastSave) {
     if ("success" == await window.goSaveMeta() ) {
-      console.log("inverted index saved")
+      console.log("metadata saved.")
     } else {
-      console.log("error saving inverted index")
+      console.log("error saving metadata")
     }
 
     filesAddedSinceLastSave = false
