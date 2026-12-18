@@ -285,7 +285,7 @@ function initEventListenersAndObjects() {
 
   viewer = document.createElement("iframe");
   viewer.id = "viewer";
-  viewer.sandbox = 'allow-same-origin allow-top-navigation';
+  viewer.sandbox = 'allow-top-navigation allow-same-origin'; // WARN: allow scripts is probably an attack surface so be aware.
 }
 var fileInput;
 var searchBtn;
