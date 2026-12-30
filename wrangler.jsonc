@@ -1,0 +1,5 @@
+// hey hopefully this makes the cloudflare worker not panic on a preview branch
+{
+  "name": "miniwoofer",
+  "previews": {}
+}
