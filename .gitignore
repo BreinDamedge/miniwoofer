@@ -8,3 +8,6 @@ result
 *.exe
 web/*.wasm
 *.zip
+
+# file to hold notes on what you're actively working on
+doing.md

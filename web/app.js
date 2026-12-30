@@ -4,6 +4,8 @@ let currentPageName = null; // probably used for keeping state
 var filesAddedSinceLastSave = false;
 
 
+
+
 // so this starts the wasm but I should google what this does/how it works
 async function initWasm() {
   const go = new Go(); // this is an instance of the go runtime environment
@@ -244,6 +246,14 @@ async function loadMainPage() {
   const textData = await response.text();
   document.body.innerHTML = textData;
   initEventListenersAndObjects()
+
+  // change the header if you're on localhost
+  if (isLocalhost) {
+    const headerElement = document.getElementById("page-header");
+    headerElement.textContent = "miniwoofer (dev)"
+    document.title = "miniwoofer (local)"
+
+  }
 }
 
 function initEventListenersAndObjects() {
@@ -356,4 +366,11 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/pwaInstallServiceWorker.js');
   });
 }
+
+// used to change the page title/header so you can tell if you're on a dev version on your machine more clearly
+const isLocalhost = Boolean(
+  window.location.hostname === 'localhost' ||
+  window.location.hostname === '127.0.0.1' ||
+  window.location.hostname === '[::1]'
+);
 

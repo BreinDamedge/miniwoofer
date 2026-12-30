@@ -1,24 +1,26 @@
-<div style="display: flex; align-items: flex-start; padding-right:0.8%;">
-<h1>miniwoofer</h1>
+<div style="display: flex; align-items: flex-start;">
+  <h1 id="page-header">miniwoofer</h1>
 
-<button id="help-btn" class="visually-hidden" type="button">Help</button>
-<label for="help-btn" style="display: flex;  margin-left: auto;" class="custom-file-btn">Help</label>
-
+  <button id="help-btn" class="visually-hidden" type="button"></button>
+  <label for="help-btn" style="display: flex; position: absolute; right: 0.3rem;" class="custom-btn">Help</label>
 </div>
 
 <h3>File Management</h3>
 <div class="controls">
   <input id="file-input" type="file" class="visually-hidden" accept=".html,text/html,.mht,multipart/related" multiple />
-  <label for="file-input" class="custom-file-btn">Import</label>
+  <label for="file-input" class="custom-btn">Import Documents</label>
 
-  <button id="delete-all-btn" class="visually-hidden" type="button">delete all</button>
-  <label for="delete-all-btn" class="custom-file-btn">Delete All</label>
+  <button id="export-btn" class="visually-hidden" type="button"></button>
+  <label for="export-btn" class="custom-btn">Export Corpus</label>
+
+  <button id="delete-all-btn" class="visually-hidden" type="button"></button>
+  <label for="delete-all-btn" class="custom-btn">Delete All</label>
 </div>
 
 <h3>Super Legit and Real Search Button</h3>
 <div>
   <button id="search-btn" class="visually-hidden" type="button">Search</button>
-  <label for="search-btn" class="custom-file-btn">Search</label>
+  <label for="search-btn" class="custom-btn">Search</label>
 
   <input type="text" id="search-box" placeholder="">
 <div>
