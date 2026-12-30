@@ -303,25 +303,28 @@ function initEventListenersAndObjects() {
   });
 
   exportBtn.addEventListener('click', async () => {
-    // get data from backend
-    const data = await goGetCorpusZip()
-    const blob = new Blob([data], { type: 'application/zip' });
-
-    // make a temporary URL pointing to the blob
-    const url = URL.createObjectURL(blob);
-
-    // create a temporary anchor element to be used for download bc js demands it
-    const a = document.createElement('a');
-    a.href = url;
+    const stream = window.goGetCorpusZipStream();
 
     const timestamp = new Date().toISOString().slice(0, 19).replace('T', '_').replace(/:/g, '-');
-    a.download = `mwArchive-${timestamp}.zip`; // downloaded file name
-    document.body.appendChild(a);
-    a.click();  // trigger download
+    const fileName = `mwArchive-${timestamp}.zip`;
 
-    // remove the download element
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    // prompt user for save location & pipe chunks from bridge straight to disk (lower ram overhead (like none) on chromium browsers)
+    if (window.showSaveFilePicker) {
+      const fileHandle = await window.showSaveFilePicker({
+        suggestedName: fileName,
+      });
+      const writable = await fileHandle.createWritable();
+      await stream.pipeTo(writable); // connects Go io.Writer to host disk
+    } else {
+      // fallback to response writing to blob for Firefox/Safari
+      const blob = await new Response(stream).blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
   });
 
   viewer = document.createElement("iframe");

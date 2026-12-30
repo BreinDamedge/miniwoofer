@@ -344,35 +344,50 @@ func Mht2HtmlJS(mwfs *fileio.MWFS) js.Func {
 	})
 }
 
-func Hello(this js.Value, args []js.Value) any {
-	fmt.Println("hello world!")
-	return "hello"
+// jsStreamWriter implements io.Writer by enqueueing chunks into a JS ReadableStream
+type jsStreamWriter struct {
+	controller js.Value
 }
 
-func ExportCorpusJS(mwfs *fileio.MWFS) js.Func {
+func (w *jsStreamWriter) Write(chunkData []byte) (int, error) {
+	// allocate a JS Uint8Array for the chunk size you'll stream
+	uint8Array := js.Global().Get("Uint8Array").New(len(chunkData))
+	// copy bytes from Go memory to JS memory
+	js.CopyBytesToJS(uint8Array, chunkData)
+	// enqueue the chunk into the JS stream
+	w.controller.Call("enqueue", uint8Array)
+	return len(chunkData), nil
+}
+
+func (w *jsStreamWriter) Close() {
+	w.controller.Call("close")
+}
+
+func StreamCorpusExportJS(mwfs *fileio.MWFS) js.Func {
 	return js.FuncOf(func(this js.Value, args []js.Value) any {
-		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
-			resolve := pArgs[0]
-			reject := pArgs[1]
+		var streamController js.Value
 
+		// create the javascript object that the client js can stream the data from
+		bridge := js.Global().Get("Object").New()
+		bridge.Set("start", js.FuncOf(func(this js.Value, args []js.Value) any {
+			streamController = args[0]
+			writer := &jsStreamWriter{controller: streamController}
+
+			// write data to the stream
 			go func() {
-				data, err := mwfs.ZipFS()
+				defer writer.Close()
+				// call zip export
+				err := mwfs.ZipFS(writer)
 				if err != nil {
-					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+					streamController.Call("error", err.Error())
+					return
 				}
-
-				// convert go data to Uint8Array in JS of the same size. this is so inefficient dude.
-				uint8Array := js.Global().Get("Uint8Array").New(len(data))
-				js.CopyBytesToJS(uint8Array, data)
-
-				resolve.Invoke(js.ValueOf(uint8Array))
 			}()
 
 			return nil
-		})
+		}))
 
-		// now return the function that returns the promise
-		return js.Global().Get("Promise").New(handler)
+		return js.Global().Get("ReadableStream").New(bridge)
 	})
 }
 
@@ -386,14 +401,12 @@ func main() {
 	// all the stuff you wanna call from js
 	js.Global().Set("goIngestFile", IngestFileJS(&FileSystem))
 	js.Global().Set("goGetFileContent", GetFileContentJS(&FileSystem))
-	js.Global().Set("goPrint", js.FuncOf(Hello))
 	js.Global().Set("goListCorpus", ListCorpusJS(&FileSystem))
 	js.Global().Set("goKillCorpus", KillCorpusJS(&FileSystem))
 	js.Global().Set("goGetMhtAsHtml", Mht2HtmlJS(&FileSystem))
 	js.Global().Set("goSearch", SearchJS())
 	js.Global().Set("goSaveMeta", SaveMetadataJS(&FileSystem, &InvertedIndex))
-	js.Global().Set("goGetCorpusZip", ExportCorpusJS(&FileSystem))
-
+	js.Global().Set("goGetCorpusZipStream", StreamCorpusExportJS(&FileSystem))
 	// initialize the filesystem
 	FileSystem.Init()
 
