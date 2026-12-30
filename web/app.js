@@ -147,6 +147,11 @@ async function openPage(pageName) {
   viewer.srcdoc = html;
 }
 
+function waitForEvent(target, eventName) {
+  return new Promise((resolve) => {
+    target.addEventListener(eventName, resolve, { once: true });
+  });
+}
 
 // function should load tutorial info in the page iframe renderer
 async function displayHelpMsg() {
@@ -154,13 +159,19 @@ async function displayHelpMsg() {
   if (!response.ok) {
     throw new Error(`HTTP error! Status: ${response.status}`);
   }
-  expandViewer();
+  await expandViewer();
   viewer.srcdoc = await response.text();
 }
 
 async function expandViewer() {
-  // make it fullscreen
-  viewer.classList.add('full-screen')
+  // assume the viewer is set up but if it's not, wait for the event that tells you it's setup
+  try {
+    viewer.classList.add('full-screen')
+  } catch (error) {
+    // don't mess with the viewer element until it exists
+    const _ = await waitForEvent(document, "viewerReady")
+    viewer.classList.add('full-screen')
+  }
 
   document.body.replaceChildren(viewer);
 }
@@ -168,9 +179,6 @@ async function expandViewer() {
 async function removeViewer() {
   viewer.classList.remove('full-screen')
 }
-
-// does this fill the iframe with data?
-// no, this makes the search results buttons.
 
 async function search() {
   // get query from search box
@@ -296,6 +304,8 @@ function initEventListenersAndObjects() {
   viewer = document.createElement("iframe");
   viewer.id = "viewer";
   viewer.sandbox = 'allow-top-navigation allow-same-origin'; // WARN: allow scripts is probably an attack surface so be aware.
+  // fire event that the viewer is ready
+  document.dispatchEvent(viewerReadyEvent);
 }
 var fileInput;
 var searchBtn;
@@ -374,3 +384,11 @@ const isLocalhost = Boolean(
   window.location.hostname === '[::1]'
 );
 
+// open the help page if it's first visit ever
+const notMyFirstRodeo = localStorage.getItem('notMyFirstRodeo');
+if (notMyFirstRodeo == null) {
+  displayHelpMsg()
+  localStorage.setItem("notMyFirstRodeo", "true")
+}
+
+const viewerReadyEvent = new CustomEvent('viewerReady', {});
