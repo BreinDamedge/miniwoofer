@@ -298,7 +298,7 @@ func SaveMetadataJS(mwfs *fileio.MWFS, invIndx **impl.Bm25) js.Func { // NOTE: u
 				if err := mwfs.WriteIndexData(string(invIndxData)); err != nil {
 					reject.Invoke(js.Global().Get("Error").New(err.Error()))
 				}
-				if err := FileSystem.SaveId2Title(FileId2Title); err != nil {
+				if err := FileSystem.SaveId2Title(FileId2Title); err != nil { // TODO: shouldn't that be mwfs?
 					reject.Invoke(js.Global().Get("Error").New(err.Error()))
 				}
 				resolve.Invoke("success")
@@ -349,6 +349,33 @@ func Hello(this js.Value, args []js.Value) any {
 	return "hello"
 }
 
+func ExportCorpusJS(mwfs *fileio.MWFS) js.Func {
+	return js.FuncOf(func(this js.Value, args []js.Value) any {
+		handler := js.FuncOf(func(this js.Value, pArgs []js.Value) any {
+			resolve := pArgs[0]
+			reject := pArgs[1]
+
+			go func() {
+				data, err := mwfs.ZipFS()
+				if err != nil {
+					reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				}
+
+				// convert go data to Uint8Array in JS of the same size. this is so inefficient dude.
+				uint8Array := js.Global().Get("Uint8Array").New(len(data))
+				js.CopyBytesToJS(uint8Array, data)
+
+				resolve.Invoke(js.ValueOf(uint8Array))
+			}()
+
+			return nil
+		})
+
+		// now return the function that returns the promise
+		return js.Global().Get("Promise").New(handler)
+	})
+}
+
 func main() {
 	c := make(chan struct{})
 
@@ -365,6 +392,7 @@ func main() {
 	js.Global().Set("goGetMhtAsHtml", Mht2HtmlJS(&FileSystem))
 	js.Global().Set("goSearch", SearchJS())
 	js.Global().Set("goSaveMeta", SaveMetadataJS(&FileSystem, &InvertedIndex))
+	js.Global().Set("goGetCorpusZip", ExportCorpusJS(&FileSystem))
 
 	// initialize the filesystem
 	FileSystem.Init()

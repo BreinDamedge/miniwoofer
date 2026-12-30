@@ -3,6 +3,7 @@
 package fileio
 
 import (
+	"bytes"
 	"context" // what is this? https://pkg.go.dev/context it creates the Context type (so informative) but it's used for IPC it looks like.
 	"encoding/json"
 	"fmt"
@@ -16,6 +17,8 @@ import (
 	"github.com/hack-pad/hackpadfs/indexeddb" // https://pkg.go.dev/github.com/hack-pad/hackpadfs/indexeddb
 
 	"miniwoofer/impl"
+
+	"archive/zip"
 )
 
 const FS_NAME = "miniwoofer-fs"
@@ -214,4 +217,24 @@ func (mwfs *MWFS) LoadId2Title() (map[string]string, error) {
 		return nil, err
 	}
 	return id2Title, nil
+}
+
+func (mwfs *MWFS) ZipFS() ([]byte, error) {
+	// make a buffer to write the zip to
+	buff := new(bytes.Buffer)
+
+	// make a zip writer so you can use AddFS
+	zipWriter := zip.NewWriter(buff)
+
+	// use AddFS (if you can. with the root directory being the corpus dir)
+	if err := zipWriter.AddFS(mwfs.fs); err != nil {
+		return []byte{}, err
+	}
+
+	if err := zipWriter.Close(); err != nil {
+		return []byte{}, err
+	}
+
+	// dump the writer (or whatever's been written to), along with a nil error
+	return buff.Bytes(), nil
 }

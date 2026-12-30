@@ -4,6 +4,8 @@ let currentPageName = null; // probably used for keeping state
 var filesAddedSinceLastSave = false;
 
 
+
+
 // so this starts the wasm but I should google what this does/how it works
 async function initWasm() {
   const go = new Go(); // this is an instance of the go runtime environment
@@ -145,6 +147,11 @@ async function openPage(pageName) {
   viewer.srcdoc = html;
 }
 
+function waitForEvent(target, eventName) {
+  return new Promise((resolve) => {
+    target.addEventListener(eventName, resolve, { once: true });
+  });
+}
 
 // function should load tutorial info in the page iframe renderer
 async function displayHelpMsg() {
@@ -152,13 +159,19 @@ async function displayHelpMsg() {
   if (!response.ok) {
     throw new Error(`HTTP error! Status: ${response.status}`);
   }
-  expandViewer();
+  await expandViewer();
   viewer.srcdoc = await response.text();
 }
 
 async function expandViewer() {
-  // make it fullscreen
-  viewer.classList.add('full-screen')
+  // assume the viewer is set up but if it's not, wait for the event that tells you it's setup
+  try {
+    viewer.classList.add('full-screen')
+  } catch (error) {
+    // don't mess with the viewer element until it exists
+    const _ = await waitForEvent(document, "viewerReady")
+    viewer.classList.add('full-screen')
+  }
 
   document.body.replaceChildren(viewer);
 }
@@ -166,9 +179,6 @@ async function expandViewer() {
 async function removeViewer() {
   viewer.classList.remove('full-screen')
 }
-
-// does this fill the iframe with data?
-// no, this makes the search results buttons.
 
 async function search() {
   // get query from search box
@@ -244,6 +254,14 @@ async function loadMainPage() {
   const textData = await response.text();
   document.body.innerHTML = textData;
   initEventListenersAndObjects()
+
+  // change the header if you're on localhost
+  if (isLocalhost) {
+    const headerElement = document.getElementById("page-header");
+    headerElement.textContent = "miniwoofer (dev)"
+    document.title = "miniwoofer (dev)"
+
+  }
 }
 
 function initEventListenersAndObjects() {
@@ -253,6 +271,7 @@ function initEventListenersAndObjects() {
   deleteCorpusBtn = document.getElementById("delete-all-btn");
   resultsList = document.getElementById("results");
   helpBtn = document.getElementById("help-btn");
+  exportBtn = document.getElementById('export-btn');
   // rebind event listeners since the document elements got remade
   fileInput.addEventListener("change", async (event) => {
     // TODO: find a way to parallelize this loop
@@ -278,14 +297,39 @@ function initEventListenersAndObjects() {
   });
 
   helpBtn.addEventListener("click", async () => {
-    console.log("clicked")
-    await displayHelpMsg()   // function should load tutorial info in the page iframe renderer
-    console.log("done")
+    console.log("clicked");
+    await displayHelpMsg(); // function should load tutorial info in the page iframe renderer
+    console.log("done");
+  });
+
+  exportBtn.addEventListener('click', async () => {
+    // get data from backend
+    const data = await goGetCorpusZip()
+    const blob = new Blob([data], { type: 'application/zip' });
+
+    // make a temporary URL pointing to the blob
+    const url = URL.createObjectURL(blob);
+
+    // create a temporary anchor element to be used for download bc js demands it
+    const a = document.createElement('a');
+    a.href = url;
+
+    const timestamp = new Date().toISOString().slice(0, 19).replace('T', '_').replace(/:/g, '-');
+    a.download = `mwArchive-${timestamp}.zip`; // downloaded file name
+    document.body.appendChild(a);
+    a.click();  // trigger download
+
+    // remove the download element
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   });
 
   viewer = document.createElement("iframe");
   viewer.id = "viewer";
-  viewer.sandbox = 'allow-top-navigation allow-same-origin'; // WARN: allow scripts is probably an attack surface so be aware.
+  // WARN: allow scripts is an attack surface so be aware. Consider removing same-origin, adding allow scripts and inject js into the html when minimhtml parses the page
+  viewer.sandbox = 'allow-top-navigation allow-same-origin'; 
+  // fire event that the viewer is ready
+  document.dispatchEvent(viewerReadyEvent);
 }
 var fileInput;
 var searchBtn;
@@ -293,6 +337,7 @@ var deleteCorpusBtn;
 var resultsList;
 var viewer;
 var helpBtn;
+var exportBtn;
 loadMainPage();
 // for page refocus
 const root = document.documentElement;
@@ -357,3 +402,21 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// used to change the page title/header so you can tell if you're on a dev version on your machine more clearly
+const isLocalhost = Boolean(
+  window.location.hostname === 'localhost' ||
+  window.location.hostname === '127.0.0.1' ||
+  window.location.hostname === '[::1]'
+);
+
+
+
+
+// open the help page if it's first visit ever
+const notMyFirstRodeo = localStorage.getItem('notMyFirstRodeo');
+if (notMyFirstRodeo == null) {
+  displayHelpMsg()
+  localStorage.setItem("notMyFirstRodeo", "true")
+}
+
+const viewerReadyEvent = new CustomEvent('viewerReady', {});
