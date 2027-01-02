@@ -1,5 +1,9 @@
+:root {
+  --miniblue: #d7e5fc;
+}
+
 body {
-  background-color: #d7e5fc;
+  background-color: var(--miniblue);
   font-family: system-ui, sans-serif;
   max-width: 100%;
   height: 100%;
