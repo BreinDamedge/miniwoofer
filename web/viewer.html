@@ -1,0 +1,64 @@
+<!-- viewer page -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>miniwoofer</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/blueM-192.png?v=2">
+
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="/manifest.json">
+
+  <!-- OpenGraph things so that when you share a link it looks nice -->
+  <!-- the main bold title of the embed -->
+  <meta property="og:title" content="miniwoofer" />
+  <!-- the description text below the title -->
+  <meta property="og:description" content="miniwoofer is your personal search engine! this is a viewer link tho so it probably won't work for anyone other than the sender :]" />
+  <!-- the image shown in the embed -->
+  <meta property="og:image" content="https://miniwoofer.app/icons/blueM-192.png?v=2" />
+  <!-- the canonical URL of the page -->
+  <meta property="og:url" content="https://miniwoofer.app/viewer" />
+  <!-- small text displayed at the very top of the embed -->
+  <meta property="og:site_name" content="miniwoofer" />
+  <!-- sets the colored vertical bar on the left side of the embed -->
+  <meta name="theme-color" content="#d7e5fc" />
+</head>
+  <body>
+    <div style="display: flex; align-items: flex-start;">
+      <h1 id="page-header">miniwoofer</h1>
+
+      <button id="help-btn" class="visually-hidden" type="button"></button>
+      <label for="help-btn" style="display: flex; position: absolute; right: 0.3rem;" class="custom-btn">Help</label>
+    </div>
+
+    <h3>File Management</h3>
+    <div class="controls">
+      <input id="file-input" type="file" class="visually-hidden" accept=".html,text/html,.mht,multipart/related" multiple />
+      <label for="file-input" class="custom-btn">Import Documents</label>
+
+      <button id="export-btn" class="visually-hidden" type="button"></button>
+      <label for="export-btn" class="custom-btn">Export Corpus</label>
+
+      <button id="delete-all-btn" class="visually-hidden" type="button"></button>
+      <label for="delete-all-btn" class="custom-btn">Delete All</label>
+    </div>
+
+    <h3>Super Legit and Real Search Button</h3>
+    <div>
+      <button id="search-btn" class="visually-hidden" type="button"></button>
+      <label for="search-btn" class="custom-btn">List Corpus Ids (Ugly)</label>
+
+      <input type="text" id="search-box" placeholder="Search...">
+    <div>
+
+    <div class="layout">
+      <aside>
+        <h2>Results</h2>
+        <ul id="results"></ul>
+      </aside>
+    </div>
+
+    <script src="./wasm_exec.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

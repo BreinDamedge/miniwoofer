@@ -1,9 +1,5 @@
-// needs some more cleanup and modificatoin but it's like sorta usable now
 
-let currentPageName = null; // probably used for keeping state
 var filesAddedSinceLastSave = false;
-
-
 
 
 // so this starts the wasm but I should google what this does/how it works
@@ -133,8 +129,6 @@ async function openPage(pageName) {
     console.log(`File not found in loaded set: ${pageName}`);
     return;
   }
-
-  currentPageName = pageName;
 
   // set viewer as root element of body
   expandViewer();
